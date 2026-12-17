@@ -49,7 +49,10 @@ function layout({
   return Object.freeze({ subject, html, text })
 }
 
-function preview({ subject, html, text }: ReturnType<typeof layout>, path: 'confirmation') {
+function preview(
+  { subject, html, text }: ReturnType<typeof layout>,
+  path: 'confirmation' | 'recovery',
+) {
   const url = `https://example.invalid/preview/${path}`
   return Object.freeze({
     subject,
@@ -65,3 +68,11 @@ export const confirmation = layout({
   notice: 'Se você não iniciou este cadastro, ignore esta mensagem.',
 })
 export const confirmationPreview = preview(confirmation, 'confirmation')
+
+export const recovery = layout({
+  subject: 'Redefinir sua senha.',
+  body: 'Recebemos um pedido para redefinir sua senha. Use o link abaixo para escolher uma nova.',
+  action: 'Redefinir minha senha',
+  notice: 'Se você não fez este pedido, ignore esta mensagem. Sua senha continuará a mesma.',
+})
+export const recoveryPreview = preview(recovery, 'recovery')

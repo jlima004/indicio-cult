@@ -140,3 +140,12 @@ it('T05/T09 — preserva a incerteza se a tentativa lançar antes de devolver o 
   expect(await fake.submit(request)).toEqual(result)
   expect(dispatch).toHaveBeenCalledOnce()
 })
+
+it('T04 — gera previews Auth locais sem transporte ou telemetria', async () => {
+  const { confirmationPreview, recoveryPreview } =
+    await import('@/modules/email/server/templates/auth')
+  for (const preview of [confirmationPreview, recoveryPreview]) {
+    expect(preview.html).toContain('https://example.invalid/')
+    expect(preview.text).toContain('https://example.invalid/')
+  }
+})

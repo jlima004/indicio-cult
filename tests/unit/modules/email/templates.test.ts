@@ -1,10 +1,22 @@
 import { describe, expect, it } from 'vitest'
 
-import { confirmation, confirmationPreview } from '@/modules/email/server/templates/auth'
+import {
+  confirmation,
+  confirmationPreview,
+  recovery,
+  recoveryPreview,
+} from '@/modules/email/server/templates/auth'
 
 const placeholder = '{{ .ConfirmationURL }}'
 
 describe.each([
+  {
+    artifact: recovery,
+    preview: recoveryPreview,
+    subject: 'Redefinir sua senha.',
+    action: 'Redefinir minha senha',
+    url: 'https://example.invalid/preview/recovery',
+  },
   {
     artifact: confirmation,
     preview: confirmationPreview,
@@ -68,5 +80,20 @@ it('keeps the confirmation copy and action together', () => {
     https://example.invalid/preview/confirmation
 
     Se você não iniciou este cadastro, ignore esta mensagem."
+  `)
+})
+
+it('keeps the recovery copy and action together', () => {
+  expect(recoveryPreview.text).toMatchInlineSnapshot(`
+    "Indicio Cult
+
+    Redefinir sua senha.
+
+    Recebemos um pedido para redefinir sua senha. Use o link abaixo para escolher uma nova.
+
+    Redefinir minha senha
+    https://example.invalid/preview/recovery
+
+    Se você não fez este pedido, ignore esta mensagem. Sua senha continuará a mesma."
   `)
 })
