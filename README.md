@@ -8,7 +8,7 @@ A marca se posiciona como _marca de arte impressa para pessoas de repertório es
 
 ## Como rodar localmente
 
-Use Node.js **22.23.1** (versão fixada em `.nvmrc` e `.node-version`) e npm. A faixa aceita pelo projeto é `>=22.22.2 <23`. A partir de um clone limpo:
+Use Node.js **22.23.4** (versão fixada em `.nvmrc` e `.node-version`) e npm. A faixa aceita pelo projeto é `>=22.23.4 <23`. A partir de um clone limpo:
 
 ```sh
 npm ci
