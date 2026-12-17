@@ -38,9 +38,9 @@ Versões fixadas no `package.json` com range `^` dentro da major indicada; o `pa
 
 | Camada             | Escolha                                         | Versão           | Observação                                                                                                                                                               |
 | ------------------ | ----------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Runtime            | Node.js                                         | 22 LTS           | Baseline exclusiva `engines.node >=22.22.2 <23`; pins locais `.nvmrc` e `.node-version` em `22.23.1`; imagem futura `node:22-alpine`                                     |
+| Runtime            | Node.js                                         | 22 LTS           | Baseline exclusiva `engines.node >=22.23.4 <23`; pins locais `.nvmrc` e `.node-version` em `22.23.4`; build `node:22.23.4-alpine3.24`                                    |
 | Pacotes            | npm                                             | 10.x             | Único gerenciador; `package-lock.json` versionado; CI usa `npm ci`                                                                                                       |
-| Framework          | Next.js (App Router)                            | 16.3.x           | `output: 'standalone'`, `cacheComponents: true`, `proxy.ts` (substitui `middleware.ts`)                                                                                  |
+| Framework          | Next.js (App Router)                            | 16.4.x           | `output: 'standalone'`, `cacheComponents: true`, `proxy.ts` (substitui `middleware.ts`)                                                                                  |
 | UI                 | React / React DOM                               | 19.3.x           | Server Components por padrão                                                                                                                                             |
 | Linguagem          | TypeScript                                      | 5.9.x (`strict`) | TS 7 (port nativo) avaliado após o MVP; não adotar agora                                                                                                                 |
 | Estilo             | Tailwind CSS                                    | 4.x              | Tokens em `@theme` via variáveis CSS; sem UI kit de terceiros                                                                                                            |
@@ -397,7 +397,7 @@ Mudanças nesses contratos exigem atualizar este spec antes do código.
 
 Todos verificáveis; a fundação está pronta quando **todos** forem verdadeiros:
 
-1. `npm ci && npm run check` passa em máquina limpa com Node `>=22.22.2 <23`; `.nvmrc` e `.node-version` pinam `22.23.1`; `.env` local segue `.env.example`.
+1. `npm ci && npm run check` passa em máquina limpa com Node `>=22.23.4 <23`; `.nvmrc` e `.node-version` pinam `22.23.4`; `.env` local segue `.env.example`.
 2. `npm run build` gera `.next/standalone`; `npm run start` responde `GET /api/health` com `supabase: 'ok'`.
 3. `npm run test:e2e` passa nos quatro cenários em viewport mobile e desktop.
 4. Variável obrigatória ausente faz build/start falhar de forma clara, sem falha tardia em produção.

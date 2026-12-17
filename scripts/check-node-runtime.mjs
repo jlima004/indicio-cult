@@ -170,6 +170,7 @@ export function validateNodeRuntime(root = process.cwd(), currentNode = process.
 }
 
 function runCli(root) {
+  console.log(`Node ${process.version}, Undici ${process.versions.undici}`)
   try {
     const errors = validateNodeRuntime(root)
     for (const error of errors) console.error(error)
