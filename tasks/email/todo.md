@@ -1,6 +1,6 @@
 # EMAIL-01 — tarefas e gates propostos
 
-Contrato: [SPEC-email](../../docs/specs/SPEC-email.md). Alternativas e riscos: [plan](./plan.md). Pesquisa inicial: 2026-11-06; revisão: 2026-12-17. **A documental e a preparação operacional específica foram autorizadas; B/C/D não autorizadas.** Caixas futuras não são autorização de execução. Owners são funções propostas, com pessoas pendentes em EMAIL-H06.
+Contrato: [SPEC-email](../../docs/specs/SPEC-email.md). Alternativas e riscos: [plan](./plan.md). Pesquisa inicial: 2026-11-06; revisão: 2026-12-17. **Histórico da etapa A.** A autorização específica de B em 17/12/2026 substitui a restrição anterior somente para B1–B3. Caixas futuras não são autorização de execução. Owners são funções propostas, com pessoas pendentes em EMAIL-H06.
 
 ## EMAIL-01-A — contrato para adjudicação
 
@@ -39,31 +39,34 @@ Checkpoint A original (`d630176599fc5f6aacebe261fc4c96085c21e9ae`): `EMAIL01_CON
 
 O pré-requisito H07 está cumprido. OPS1–OPS5 são evidências delimitadas, não conclusão D nem autorização para PII/envio adicional.
 
-## Adjudicação antes de implementar
+## Adjudicação registrada em A
 
 - [x] Resolver EMAIL-N01 por cumprimento do pré-requisito externo (EMAIL-H07): nenhuma exceção local. Resend/domínio verificados e Supabase/Coolify configurados antes de B.
 - [ ] Ratificar aspectos residuais de EMAIL-H01/H02, EMAIL-H03–H06 e responsáveis nominais; seleção de Resend e caminho SMTP já decididos.
 - [ ] Resolver N02 antes do convite e N03 antes do template ao gerente; não alterar PRD/mapa silenciosamente.
 - [ ] Autorizar separadamente B, C (adapter), D (verificações complementares), novos envios/configuração real, persistência eventual e release. O convite pontual não é autorização geral.
 
-## EMAIL-01-B — fundação testável (não autorizada)
+## EMAIL-01-B — fundação testável autorizada e implementada
 
-Dependências: H07 cumprido pela preparação operacional remota, contrato local ratificado e autorização B. Testes locais isolados com fake são estratégia de validação, não exceção ao requisito de provedor/domínio.
+Em 17/12/2026 o PO autorizou B1–B3, commits, push e uma PR Draft sobre `236ebffdf1155091b07ec3152a83cfaa0c830c5e` (PR #73 incorporada). `EMAIL01_A_COMPLETE`, `EMAIL01_OPS_PREREQUISITE_MET` e `EMAIL01_B_IMPLEMENTATION_AUTHORIZED`. H07/N01 cumpridos sem exceção. Os estados de A no plano e na SPEC são históricos. H01–H06 permanecem abertos no escopo residual.
 
-- [ ] B1 — Contrato validado e autorização interna com fake.
-  - Aceite: solicitação discriminada por template, destino/remetente aprovados e resultado seguro; dados inválidos não causam egress.
-  - Verificação futura: `npm run test -- tests/unit/modules/email/contracts.test.ts tests/unit/modules/email/submission.test.ts`; T01/T02/T04/T05/T09. Os arquivos de teste são propostos, ainda inexistentes.
-  - Owner: técnico. Arquivos previstos (até 5): contratos, validação, fachada, fake e teste; dividir em dois commits se separar os dois testes.
-- [ ] B2 — Layout e confirmação Auth sintética.
-  - Aceite: HTML/texto e placeholders Supabase, identidade aprovada, preview local; nenhum token/link real.
-  - Verificação futura: `npm run test -- tests/unit/modules/email/templates.test.ts`; T01/T03/T11 e inspeção do preview sem rede.
-  - Owner: técnico + PO/identidade visual. Arquivos previstos: layout, template confirmação, fixtures, teste e preview local (até 5).
-- [ ] B3 — Recuperação Auth e prova de fronteira.
-  - Aceite: segundo artefato Go compatível, nenhum token criado localmente; import cliente falha em build real, sem depender do mock de server-only do Vitest.
-  - Verificação futura: teste focado de template, fixture de build negativo local e `npm run check`; zero SDK/credencial/envio.
-  - Owner: técnico. Arquivos previstos: recuperação, teste, fixture e harness de fronteira (até 4); tooling novo exige revisão própria.
+- [x] B1 — Fachada server-only, Zod estrito e fake local. `createFakeEmail` emite provas por referência para dois principais exclusivamente sintéticos. Cada `authorize` cria uma intenção nova, válida por 60 segundos. Reutilize a mesma solicitação para recuperar o resultado durante a validade. A reserva síncrona pertence à instância e não sobrevive à perda da prova ou do processo. Divergência gera conflito e incerteza não dispara nova tentativa. Aceite não comprova entrega.
+- [x] B2 — Layout em pt-BR, confirmação, HTML, texto e preview. Geração local na raiz do projeto com os valores de `src/styles/globals.css`. Não há dependência de CSS externo no e-mail.
+- [x] B3 — Recuperação e prova de fronteira. Os dois artefatos de Auth usam [o placeholder gerenciado pelo Supabase](https://supabase.com/docs/guides/auth/auth-email-templates) e ficam fora de `submit`.
 
-Checkpoint B: fake/renderer e testes locais aprovados; preparação remota prévia não substitui provas B/C/D. Não há consumers ativos; nenhuma prova de envio pelo backend.
+### Reprodução local
+
+Node da `.nvmrc` e dependências do lockfile. O último comando exporta somente os previews sintéticos para a saída padrão.
+
+```bash
+npm run test -- tests/unit/modules/email
+node tests/tooling/email-boundary.mjs
+node --conditions=react-server --input-type=module -e 'import { confirmationPreview, recoveryPreview } from "./src/modules/email/server/templates/auth/index.ts"; console.log(JSON.stringify([confirmationPreview, recoveryPreview]))'
+```
+
+Validação local de B1–B3 com 57 testes aprovados (T01–T05, T09, T11 no escopo B), previews a 320 px sem requisições e build Next positivo no servidor e negativo no cliente. O controle positivo localiza o endereço sintético nos chunks do servidor e verifica sua ausência nos chunks públicos. A revisão independente sem autoria identificou essa lacuna de evidência e a leitura de código herdado em diagnósticos. Ambas corrigidas e revalidadas.
+
+Resultados de `npm run check`, build completo, E2E, CI e revisão remota ficam na PR por SHA conforme o plano §5. Adjudicação humana pendente. Nenhum envio real ou configuração remota em B. Os previews não comprovam MIME, redirects, entrega ou operação. C/D, consumers, merge e deploy continuam sem autorização.
 
 ## EMAIL-01-C — adapter do provedor (não autorizada)
 
@@ -99,4 +102,4 @@ Dependências: C aceito, EMAIL-H01–H06 aplicáveis resolvidos, owners designad
 
 Checkpoint D: aceite humano distingue implementação/configuração/operação, registra limites residuais e autoriza eventual integração de consumers. Mock ou simples resposta HTTP não fecha EMAIL-01. Ready, merge e deploy continuam decisões explícitas posteriores.
 
-Estados desta revisão: `EMAIL01_OPS_PREREQUISITE_MET`, `EMAIL01_IMPLEMENTATION_NOT_AUTHORIZED`, `NO_FURTHER_REAL_EMAIL_SEND`, `NO_FURTHER_REMOTE_CONFIGURATION`, `MERGE_NOT_AUTHORIZED`, `DEPLOY_NOT_AUTHORIZED`.
+Estados históricos da revisão A: `EMAIL01_OPS_PREREQUISITE_MET`, `EMAIL01_IMPLEMENTATION_NOT_AUTHORIZED`, `NO_FURTHER_REAL_EMAIL_SEND`, `NO_FURTHER_REMOTE_CONFIGURATION`, `MERGE_NOT_AUTHORIZED`, `DEPLOY_NOT_AUTHORIZED`.
