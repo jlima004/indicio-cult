@@ -1,6 +1,6 @@
 # EMAIL-01 — tarefas e gates propostos
 
-Contrato: [SPEC-email](../../docs/specs/SPEC-email.md). Alternativas e riscos: [plan](./plan.md). Pesquisa inicial: 2026-11-06; revisão: 2026-12-17. **Histórico da etapa A.** A autorização específica de B em 17/12/2026 substitui a restrição anterior somente para B1–B3. Caixas futuras não são autorização de execução. Owners são funções propostas, com pessoas pendentes em EMAIL-H06.
+Contrato: [SPEC-email](../../docs/specs/SPEC-email.md). Alternativas e riscos: [plan](./plan.md). Pesquisa inicial: 2026-11-06; revisão: 2026-12-17. **Histórico da etapa A.** Para a decisão posterior D20–D25, ver EMAIL-01-C abaixo. A autorização específica de B em 17/12/2026 substitui a restrição anterior somente para B1–B3. Caixas futuras não são autorização de execução. Owners são funções propostas, com pessoas pendentes em EMAIL-H06.
 
 ## EMAIL-01-A — contrato para adjudicação
 
@@ -66,20 +66,16 @@ node --conditions=react-server --input-type=module -e 'import { confirmationPrev
 
 Validação local de B1–B3 com 57 testes aprovados (T01–T05, T09, T11 no escopo B), previews a 320 px sem requisições e build Next positivo no servidor e negativo no cliente. O controle positivo localiza o endereço sintético nos chunks do servidor e verifica sua ausência nos chunks públicos. A revisão independente sem autoria identificou essa lacuna de evidência e a leitura de código herdado em diagnósticos. Ambas corrigidas e revalidadas.
 
-Resultados de `npm run check`, build completo, E2E, CI e revisão remota ficam na PR por SHA conforme o plano §5. Adjudicação humana pendente. Nenhum envio real ou configuração remota em B. Os previews não comprovam MIME, redirects, entrega ou operação. C/D, consumers, merge e deploy continuam sem autorização.
+B aceita e publicada na [PR #74](https://github.com/jlima004/indicio-cult/pull/74), merge `f1c62768ba76ccff4d752a75f99022a59f17740d`. CI e deploy verificados. As exceções de timeout locais anteriores não se aplicam a C.
 
-## EMAIL-01-C — adapter do provedor (não autorizada)
+## EMAIL-01-C — adaptador Resend (implementação autorizada, sem ativação)
 
-Dependências: B aceito, EMAIL-H01/H04 ratificados no escopo C e autorização do transporte/dependência. Resend escolhido; Coolify já tem variáveis persistidas, mas a injeção/runtime e API ainda não testados. Sem autorização implícita para conta, DNS, banco ou novo e-mail real.
+D20–D25 ratificadas pelo PO no escopo simulado. H01 e H04 limitados a C. Não há autorização para custo, conta, credencial real, envio, DNS, banco, consumer, merge ou deploy. A configuração prévia de produção não ativa o adaptador.
 
-- [ ] C1 — Transporte selecionado e configuração privada por operação.
-  - Aceite: versão/engines/licença e lockfile verificados; `EMAIL_PROVIDER`, `EMAIL_FROM` e `RESEND_API_KEY` validados server-only sem vazar valores; provider desabilitado não exige segredo no build; prefixos públicos proibidos. Auth usa credencial distinta; nenhum segredo real em testes/preview.
-  - Verificação futura: mocks sem rede, testes de env/bundle, `npm run lint:runtime` e `npm run check`; T04/T06/T09.
-  - Owner: técnico. Arquivos previstos: adapter, env, teste adapter, teste env e eventual package/lock em fatia separada.
-- [ ] C2 — Retry limitado, identidade e indeterminação.
-  - Aceite: chave/payload congelados, limites por provider, timeout/quota e janela tratados; sem failover inseguro ou persistência improvisada.
-  - Verificação futura: relógio fake/mocks com casos T05–T09, incluindo quota diária, 409 distintos e crash simulado. `npm run test -- tests/unit/modules/email/provider.test.ts` (nome futuro proposto).
-  - Owner: técnico + revisão segurança. Arquivos previstos: política, adapter, dois testes (até 4).
+- [x] C1 — REST com `fetch` do Node, sem SDK ou mudança no lockfile. Verificar `EMAIL_PROVIDER`, remetente fixo e `RESEND_API_KEY` por operação. Rejeitar os prefixos `NEXT_PUBLIC_EMAIL_` e `NEXT_PUBLIC_RESEND_`. Manter o fake e os artefatos Auth separados.
+- [x] C2 — Somente a prova por referência registrada pelo emissor confiável para a intenção de teste `transport-probe` v1. Um escopo de provas por intenção, sem emissor de produção nesta etapa. Reserva em memória antes do I/O, conflito para conteúdo divergente, sem persistência ou retomada após perda da prova. Limites locais de 256 KiB para a requisição e 16 KiB para a resposta.
+  - Até 3 tentativas no total, 5 s por chamada e 20 s no total, incluindo espera. Jitter exponencial de base 1 s e teto 8 s. Respeitar Retry-After, validade e janela de 24 h contada conservadoramente desde a emissão com 5 s de margem. Mesmo corpo e chave, sem failover. Aceite não comprova entrega.
+  - T04–T09 com relógio simulado e fetch interceptado. Executar `npm run test -- tests/unit/modules/email tests/unit/lib/env/email.test.ts` e `node tests/tooling/email-boundary.mjs`. Registrar checks locais, CI e revisão na PR por SHA. Não há garantia de deduplicação entre processos.
 
 Checkpoint C: compatibilidade técnica reproduzível e mocks aprovados. Nem C nem seu CI comprovam uso real da chave, injeção no container, reputação, entrega da API ou banco remoto. A evidência DNS/SMTP pertence à preparação prévia, não à C. Se negócio exigir ledger/outbox, obter decisão e autorização próprias antes de materializar.
 
