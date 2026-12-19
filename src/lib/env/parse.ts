@@ -1,8 +1,10 @@
 import type { z } from 'zod'
 
 /** Bloqueia inclusive chaves desconhecidas/vazias, sem imprimir seus valores. */
-export function assertNoPublicNuvemshopEnv(values: Record<string, string | undefined>): void {
-  const key = Object.keys(values).find((key) => key.startsWith('NEXT_PUBLIC_NUVEMSHOP_'))
+export function assertNoPublicProviderEnv(values: Record<string, string | undefined>): void {
+  const key = Object.keys(values).find((key) =>
+    /^NEXT_PUBLIC_(?:NUVEMSHOP|EMAIL|RESEND)_/.test(key),
+  )
   if (key !== undefined) {
     throw new Error(`Variável de ambiente proibida no navegador: ${key}`)
   }
@@ -17,7 +19,7 @@ export function parseEnv<Schema extends z.ZodObject>(
   schema: Schema,
   values: Record<string, string | undefined>,
 ): z.output<Schema> {
-  assertNoPublicNuvemshopEnv(values)
+  assertNoPublicProviderEnv(values)
   const normalized = Object.fromEntries(
     Object.entries(values).map(([key, value]) => [key, value === '' ? undefined : value]),
   )

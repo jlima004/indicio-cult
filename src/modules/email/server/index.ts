@@ -5,27 +5,13 @@ import {
   type AuthorizedSend,
   type SubmissionResult,
 } from './contracts'
+import { seal } from './result'
 import { matchesGrant, renderSynthetic, parseRequest } from './validation'
 import { simulate, fakeOutcome, type FakeOutcome } from './providers/fake'
 
 export type { AuthorizedSend, SubmissionResult } from './contracts'
 
-const issuedResults = new WeakSet<SubmissionResult>()
-
-function seal(result: SubmissionResult) {
-  issuedResults.add(result)
-  return Object.freeze(result)
-}
-
-export function diagnostic(result: SubmissionResult) {
-  if (!issuedResults.has(result))
-    return { status: 'INVALID_RESULT' as const, correlationId: undefined }
-  return {
-    correlationId: result.correlationId,
-    status: result.status,
-    ...(Object.hasOwn(result, 'code') && 'code' in result ? { code: result.code } : {}),
-  }
-}
+export { diagnostic } from './result'
 
 function reject(
   code: Extract<SubmissionResult, { status: 'NOT_SUBMITTED' }>['code'],

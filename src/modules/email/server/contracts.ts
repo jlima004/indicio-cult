@@ -49,10 +49,28 @@ export const requestSchema = z.discriminatedUnion('template', [
 ])
 
 export type AuthorizedSend = z.infer<typeof requestSchema>
-export type SubmissionResult = { correlationId: AuthorizedSend['correlationId'] } & (
-  | { status: 'ACCEPTED_BY_PROVIDER'; messageRef: z.infer<typeof messageRef> }
-  | { status: 'NOT_SUBMITTED'; code: 'INVALID' | 'UNAUTHORIZED' | 'CONFLICT' }
-  | { status: 'REJECTED_PERMANENT'; code: 'CONTENT' }
-  | { status: 'REJECTED_TRANSIENT'; code: 'QUOTA' }
-  | { status: 'INDETERMINATE'; code: 'UNKNOWN_OUTCOME' }
-)
+
+export const resultSchema = z.discriminatedUnion('status', [
+  z.strictObject({ status: z.literal('ACCEPTED_BY_PROVIDER'), correlationId, messageRef }),
+  z.strictObject({
+    status: z.literal('NOT_SUBMITTED'),
+    correlationId,
+    code: z.enum(['INVALID', 'UNAUTHORIZED', 'CONFLICT', 'CONFIGURATION', 'EXPIRED']),
+  }),
+  z.strictObject({
+    status: z.literal('REJECTED_PERMANENT'),
+    correlationId,
+    code: z.enum(['CONTENT', 'CONFIGURATION', 'CONFLICT']),
+  }),
+  z.strictObject({
+    status: z.literal('REJECTED_TRANSIENT'),
+    correlationId,
+    code: z.enum(['QUOTA', 'RATE_LIMIT']),
+  }),
+  z.strictObject({
+    status: z.literal('INDETERMINATE'),
+    correlationId,
+    code: z.literal('UNKNOWN_OUTCOME'),
+  }),
+])
+export type SubmissionResult = z.infer<typeof resultSchema>
