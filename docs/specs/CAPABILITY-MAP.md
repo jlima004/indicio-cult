@@ -8,6 +8,8 @@
 
 Este mapa decompõe o MVP em módulos independentemente testáveis. Cada módulo recebe o próprio spec (`docs/specs/SPEC-<id>.md`) quando chega a sua vez na ordem de construção. Os ids são estáveis: specs, planos e tarefas referenciam trabalho por id, nunca por nome de arquivo adivinhado.
 
+**Revisão de 20/12/2026 — [ADR-006](../decisions/ADR-006-identity-autenticacao-e-conta.md).** D40–D46 passam a reger a sequência após merge autorizado. Apenas a construção isolada de RF-07 pode anteceder catalog. EMAIL-01-B fornece o contrato de templates. As demais dependências de `identity` neste mapa continuam exigindo o marco de conta. Não antecipar consumidores comerciais ou a ativação do Auth.
+
 ## Módulos
 
 | Id                    | Responsabilidade                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Depende de                                     | PRD                                  |
@@ -17,7 +19,7 @@ Este mapa decompõe o MVP em módulos independentemente testáveis. Cada módulo
 | `email`               | Envio transacional com templates da marca (provedor, remetente, layout base); sem UI                                                                                                                                                                                                                                                                                                                                                                                                                       | `foundation`                                   | §16, Apêndice B                      |
 | `consent`             | Banner de cookies (aceitar / recusar / configurar) e registro de consentimentos                                                                                                                                                                                                                                                                                                                                                                                                                            | `foundation`                                   | RF-14, §14 LGPD                      |
 | `catalog`             | Catálogo `/pecas` com filtros na URL, PDP `/pecas/[slug]` (galeria, variantes, texto da obra, guia de tamanhos, dados estruturados), busca `/busca`, cache ISR por tags e revalidação via `product/updated`                                                                                                                                                                                                                                                                                                | `nuvemshop`                                    | RF-01, RF-02, RF-06, RF-15, §9.3–9.5 |
-| `identity`            | Supabase Auth (e-mail/senha, Google), páginas `/entrar`, `/criar-conta`, `/recuperar-senha`, `/redefinir-senha`, `/auth/callback`, sessão, RLS, `/conta` (painel), `/conta/dados`, `/conta/enderecos`, `/conta/favoritos`, `/conta/comunicacoes`, `/conta/excluir`                                                                                                                                                                                                                                         | `catalog` (favoritos exibem peças)             | RF-07, RF-08, §10                    |
+| `identity`            | [RF-07](SPEC-identity.md) com e-mail/senha e Google, `/entrar`, `/criar-conta`, `/recuperar-senha`, `/redefinir-senha`, `/auth/callback`, sessão, RLS e perfil mínimo. Marco consumidor com `/conta` (painel), `/conta/dados`, `/conta/enderecos`, `/conta/favoritos`, `/conta/comunicacoes` e `/conta/excluir`.                                                                                                                                                                                           | `foundation`, EMAIL-01-B e depois `catalog`    | RF-07, RF-08, §10                    |
 | `shipping`            | Proxy `GET /v1/stores/shipping_simulation` da Reserva Ink com rate limit e tratamento dos casos (sem cobertura, prazo sob consulta, sem cotação, `502` com backoff); componente de simulação por CEP na PDP e no carrinho                                                                                                                                                                                                                                                                                  | `catalog`                                      | RF-03, §9.4 item 6                   |
 | `cart`                | Store Zustand persistida, mini-carrinho, `/carrinho`, merge ao autenticar, revalidação de itens contra a Nuvemshop, handoff ao checkout hospedado com `begin_checkout`, `/pedido/obrigado`                                                                                                                                                                                                                                                                                                                 | `catalog`, `identity`, `shipping`, `nuvemshop` | RF-04, RF-05, RF-16, §9.7–9.8        |
 | `orders`              | Leitura de pedidos Nuvemshop vinculados por e-mail verificado, `/conta/pedidos`, `/conta/pedidos/[id]`, mapeamento de estados, `/rastreio` sem login com rate limit, webhooks `order/paid` / `order/fulfilled` / `order/cancelled` (evento `purchase`, contador de vendas)                                                                                                                                                                                                                                 | `nuvemshop`, `identity`                        | RF-08, RF-11, §7, §9.9, §10.3        |
@@ -35,6 +37,9 @@ flowchart TD
   foundation --> email
   foundation --> consent
   nuvemshop --> catalog
+  foundation --> auth["identity · RF-07"]
+  email -->|templates de B| auth
+  auth --> identity["identity · conta"]
   catalog --> identity
   catalog --> shipping
   identity --> admin
@@ -63,8 +68,9 @@ Sem ciclos. Contratos entre módulos ficam no spec do **provedor** (ex.: a inter
 ```
 1. foundation
 2. nuvemshop, email, consent            (paralelizáveis)
-3. catalog
-4. identity, shipping                   (paralelizáveis)
+   Após EMAIL-01-B, RF-07 pode avançar em paralelo à sequência comercial.
+3. catalog após NUV-24
+4. identity (conta após RF-07 e catalog), shipping
 5. admin, cart, orders                  (paralelizáveis)
 6. content
 7. exchanges, fulfillment-monitor, newsletter   (paralelizáveis)
@@ -91,6 +97,8 @@ Marcos verificáveis por etapa:
 Fase 2 e 3 do PRD (posters, drops, edições limitadas, vale-presente, avaliações, arquivo público, artistas, EN), checkout próprio, edição de pedido pelo cliente.
 
 ## Dependências externas por módulo
+
+Para `identity`, preservar o requisito externo da tabela antes de implementar. Atestar a configuração sem revelar segredos. Os testes isolados usam substitutos locais. O piloto SMTP EMAIL-01-D2 exige RF-07 validado em isolamento, decisão própria e os controles da [SPEC-identity](SPEC-identity.md). A ativação depende do resultado do piloto.
 
 | Módulo                                   | Precisa existir antes de implementar                                                               |
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------- |
