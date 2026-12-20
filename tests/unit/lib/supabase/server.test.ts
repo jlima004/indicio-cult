@@ -1,4 +1,5 @@
 import { createServerClient } from '@supabase/ssr'
+import { NextResponse } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Espia o `createServerClient` real para inspecionar o adaptador de cookies que
@@ -23,7 +24,10 @@ function target(client: unknown) {
 
 type CookieAdapter = {
   getAll: () => unknown
-  setAll?: (cookies: { name: string; value: string; options: Record<string, unknown> }[]) => void
+  setAll?: (
+    cookies: { name: string; value: string; options: Record<string, unknown> }[],
+    headers: Record<string, string>,
+  ) => void
 }
 
 function cookieAdapter(): CookieAdapter {
@@ -63,29 +67,35 @@ describe('supabase/server (RSC, Route Handlers, Server Actions)', () => {
     expect(cookieAdapter().getAll()).toEqual([{ name: 'sb-token', value: 'abc' }])
   })
 
-  it('escreve cada cookie devolvido pelo Supabase no cookie store (setAll)', async () => {
+  it('RSC delega escrita ao Proxy sem tentar alterar o store', async () => {
     const { createClient } = await loadServer()
     await createClient()
-
-    cookieAdapter().setAll?.([
-      { name: 'sb-a', value: '1', options: { path: '/' } },
-      { name: 'sb-b', value: '2', options: { httpOnly: true } },
-    ])
-
-    expect(cookieStore.set).toHaveBeenCalledTimes(2)
-    expect(cookieStore.set).toHaveBeenCalledWith('sb-a', '1', { path: '/' })
-    expect(cookieStore.set).toHaveBeenCalledWith('sb-b', '2', { httpOnly: true })
+    cookieAdapter().setAll?.([{ name: 'sb-a', value: '1', options: {} }], {})
+    expect(cookieStore.set).not.toHaveBeenCalled()
   })
-
-  it('ignora a falha de escrita em Server Component (só proxy/handlers podem gravar cookies)', async () => {
-    cookieStore.set.mockImplementation(() => {
-      throw new Error('Cookies can only be modified in a Server Action or Route Handler')
+  it('aplica todos os lotes à resposta final do handler', async () => {
+    const { createRouteClient } = await loadServer()
+    const { finish } = await createRouteClient()
+    cookieAdapter().setAll?.([{ name: 'sb-a', value: '1', options: { httpOnly: true } }], {
+      Pragma: 'no-cache',
+      Expires: '0',
     })
-    const { createClient } = await loadServer()
-    await createClient()
-
-    expect(() =>
-      cookieAdapter().setAll?.([{ name: 'sb-a', value: '1', options: {} }]),
-    ).not.toThrow()
+    cookieAdapter().setAll?.([{ name: 'sb-b', value: '', options: { maxAge: 0 } }], {})
+    const response = finish(NextResponse.redirect('https://example.org/'))
+    expect(response.cookies.get('sb-a')?.httpOnly).toBe(true)
+    expect(response.cookies.get('sb-b')?.maxAge).toBe(0)
+    expect(response.headers.get('pragma')).toBe('no-cache')
+    expect(response.headers.get('expires')).toBe('0')
+    expect(response.headers.get('cache-control')).toContain('no-store')
+  })
+  it('falha de escrita impede sucesso sem expor o erro original', async () => {
+    const { createRouteClient } = await loadServer()
+    const { finish } = await createRouteClient()
+    cookieAdapter().setAll?.([{ name: 'sb-a', value: '1', options: {} }], {})
+    const response = NextResponse.next()
+    vi.spyOn(response.cookies, 'set').mockImplementation(() => {
+      throw Error('privado')
+    })
+    expect(() => finish(response)).toThrow(/^Falha ao persistir sessão\.$/)
   })
 })
