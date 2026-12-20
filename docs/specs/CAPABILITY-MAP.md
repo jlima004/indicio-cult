@@ -98,12 +98,14 @@ Fase 2 e 3 do PRD (posters, drops, edições limitadas, vale-presente, avaliaç�
 
 ## Dependências externas por módulo
 
-Para `identity`, preservar o requisito externo da tabela antes de implementar. Atestar a configuração sem revelar segredos. Os testes isolados usam substitutos locais. O piloto SMTP EMAIL-01-D2 exige RF-07 validado em isolamento, decisão própria e os controles da [SPEC-identity](SPEC-identity.md). A ativação depende do resultado do piloto.
+Após o merge autorizado de [IDENTITY-01-B1](SPEC-identity.md#portfólio-e-aceite-de-rf-07), somente a construção e os testes isolados de RF-07 dispensam Google real, SMTP externo e plano pago. Exigir `foundation`, EMAIL-01-B e autorização explícita de código para C01. Usar substitutos sintéticos para Google. Antes do primeiro piloto Google, atestar a configuração sem segredos. O aceite operacional exige o fluxo real.
 
-| Módulo                                   | Precisa existir antes de implementar                                                               |
+Os pilotos Google e SMTP EMAIL-01-D2 exigem RF-07 validado em isolamento, autorizações independentes e os [controles do plano](../../tasks/identity/plan.md). A ativação de confirmação e recuperação depende do resultado de D2.
+
+| Módulo                                   | Requisito antes de implementar, salvo o marco indicado                                             |
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `foundation`                             | Projeto Supabase ✔, VPS com Coolify/Traefik ✔, repositório remoto ✔; domínio/DNS no Coolify em T15 |
 | `nuvemshop`, `catalog`, `cart`, `orders` | Loja Nuvemshop com app de desenvolvedor e token                                                    |
 | `shipping`, `fulfillment-monitor`        | Conta Reserva Ink com credencial de API e app instalado na Nuvemshop                               |
 | `email`, `exchanges`, `newsletter`       | Provedor de e-mail transacional e domínio de envio autenticado (SPF/DKIM)                          |
-| `identity`                               | Credenciais OAuth Google configuradas no Supabase                                                  |
+| `identity`                               | Credenciais OAuth Google configuradas no Supabase antes do primeiro piloto Google                  |
