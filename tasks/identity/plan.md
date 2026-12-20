@@ -1,6 +1,8 @@
 # Plano de entrega de identity
 
-**IDENTITY-01-A · 20/12/2026.** O PO ratificou D40–D46 e autorizou somente uma PR documental em Draft. Este plano não autoriza a execução das etapas futuras.
+**IDENTITY-01-A · 20/12/2026.** O PO ratificou D40–D46 e autorizou somente uma PR documental em Draft. A [PR #77](https://github.com/jlima004/indicio-cult/pull/77) integrou esse contrato.
+
+**IDENTITY-01-B1 · 20/12/2026.** [D47–D52](../../docs/specs/SPEC-identity.md#portfólio-e-aceite-de-rf-07) definem o marco de portfólio com custo recorrente adicional de US$ 0. A autorização atual termina na PR documental em Draft.
 
 [Decisão e alternativas](../../docs/decisions/ADR-006-identity-autenticacao-e-conta.md) · [Contrato](../../docs/specs/SPEC-identity.md) · [Tarefas e testes](todo.md)
 
@@ -8,14 +10,18 @@
 
 ```mermaid
 flowchart TD
-  A["Contrato integrado e nova autorização"] --> B["Viabilidade e desenho de dados"]
+  A["A integrada"] --> B["B01 analisada"]
+  B --> M["Merge autorizado de B1"]
+  M --> U["Autorização de código para C01"]
   F["Foundation"] --> C["Construção isolada de RF-07"]
   E["Templates EMAIL-01-B"] --> C
-  B --> C
-  C --> D["Piloto SMTP D2 autorizado"]
-  C --> G["Validação Google autorizada"]
+  U --> C
+  C --> R["C06 aceita e H-I06 atendida para cada piloto"]
+  R --> D["Piloto SMTP D2 autorizado"]
+  R --> G["Configuração atestada e piloto Google autorizado"]
   D --> H["Aceite operacional de RF-07"]
   G --> H
+  L["Controles hospedados comprovados"] --> H
   N["NUV-24"] --> K["Catalog"]
   K --> I["Identity como consumidor"]
   C --> I
@@ -31,27 +37,30 @@ O diagrama mostra dependências relevantes, sem substituir os demais itens do [m
 
 ## Etapas e autorização
 
-| Etapa                    | Entradas e trabalho                                                                                                                            | Saída exigida                                                                                                                                             |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A · Documentação         | D40–D46, revisão do PRD e do grafo. Somente Markdown.                                                                                          | PR Draft, diff conferido, CI acompanhada, revisão independente e decisão humana separada para integração.                                                 |
-| B · Viabilidade          | Após integração de A e autorização. Confirmar plano e recursos, atestação OAuth Google no Supabase conforme o mapa, limites e modelo de dados. | Decisão técnica sobre H-I01 a H-I05. Nenhum segredo em evidências. Se faltar recurso, voltar ao PO.                                                       |
-| C · RF-07 isolado        | B aceita, implementação especificamente autorizada, foundation e EMAIL-01-B. Começar por casos negativos.                                      | T01–T11 e T13 em isolamento e contrato sintético T12. Identificar os casos que precisam de prova hospedada. Sem uso de contas ou credenciais de produção. |
-| D · Operação             | C aceita, ambiente e configuração autorizados, permissões independentes para SMTP e para Google, H-I06 e controles de privacidade e operação.  | T14 e provas hospedadas aplicáveis. Verificação de sessão, identidade, SMTP e Google com resultados separados.                                            |
-| E · Conta e consumidores | C aceita e catalog após NUV-24, com autorização de consumidor. Manter os demais predecessores comerciais.                                      | Conta protegida com RLS e evidências de posse. Integrar pedidos após orders, preferências após newsletter e merge do carrinho em cart.                    |
-| F · Abertura             | Fluxos obrigatórios do release demonstrados, capacidade, suporte, recuperação e decisão do PO.                                                 | Reabertura explicitamente autorizada. A conclusão de uma PR não altera essa condição.                                                                     |
+| Etapa                    | Entradas e trabalho                                                                                                                           | Saída exigida                                                                                                                          |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| A · Documentação         | D40–D46, revisão do PRD e do grafo. Somente Markdown.                                                                                         | PR Draft, diff conferido, CI acompanhada, revisão independente e decisão humana separada para integração.                              |
+| B01 · Viabilidade        | Após A, analisar recursos, limites e modelo de dados.                                                                                         | Análise concluída. H-I01 a H-I05 têm direções de desenho, sem execução de T01–T14.                                                     |
+| B1 · Portfólio           | Registrar D47–D52 e revisar a precedência.                                                                                                    | PR documental em Draft. A nova precedência só vale após merge autorizado. C01 exige nova decisão.                                      |
+| C · RF-07 isolado        | B1 integrada, foundation, EMAIL-01-B e autorização de código para C01. Começar pelas negativas de T01, T09 e T11.                             | T01–T13 conforme a matriz local, T12 só sintético. Registrar lacunas hospedadas. Sem Google real, SMTP externo ou plano pago.          |
+| D · Operação             | C aceita, ambiente e configuração autorizados, permissões independentes para SMTP e para Google, H-I06 e controles de privacidade e operação. | T14 e provas hospedadas aplicáveis. Verificação de sessão, identidade, SMTP e Google com resultados separados.                         |
+| E · Conta e consumidores | C aceita e catalog após NUV-24, com autorização de consumidor. Manter os demais predecessores comerciais.                                     | Conta protegida com RLS e evidências de posse. Integrar pedidos após orders, preferências após newsletter e merge do carrinho em cart. |
+| F · Abertura             | Fluxos obrigatórios do release demonstrados, capacidade, suporte, recuperação e decisão do PO.                                                | Reabertura explicitamente autorizada. A conclusão de uma PR não altera essa condição.                                                  |
 
 D e E podem ter planejamento independente. D2 é o piloto SMTP do Supabase e exige autorização própria. O transporte REST de EMAIL-01-D3 não participa da troca de identidade nem é necessário para validar D2. Magic Link e login por OTP continuam adiados. O desafio de posse de rastreio é outro contrato.
 
 ## Decisões que ainda precisam de evidência
 
-| ID    | Quem decide                     | Questão a resolver e critério de parada                                                                                                                                                                            |
-| ----- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| H-I01 | Engenharia e PO                 | Confirmar plano, custo e mecanismo para o prazo absoluto de 30 dias e revogação. Demonstrar bloqueio de JWT residual nos recursos privados. Não reduzir o requisito ao tempo do cookie.                            |
-| H-I02 | Engenharia, segurança e PO      | Comprovar D44 com contador compartilhado e controle de chamadas diretas ao Auth. Documentar o alcance da proteção no provedor e o comportamento sob falha. Não aprovar proteção apenas por IP ou processo.         |
-| H-I03 | Responsável por identidade e PO | Atestar configuração Google, vínculo gerenciado e origem confiável da prova de caixa. Modelar o caso em que o vínculo automático ocorre antes da verificação adicional. Impedir acesso prematuro inclusive direto. |
-| H-I04 | Engenharia e privacidade        | Aprovar modelo mínimo, RLS, direitos de escrita, retenção de tentativas, versões de termos e destino de registros incompletos. Qualquer migração e aplicação remota exigem escopo próprio.                         |
-| H-I05 | Identity e email                | Validar intenção da recuperação, cache, persistência de cookies e estratégia para leitores automáticos. Se o link gerenciado não satisfizer o contrato, revisar EMAIL-01-B antes da ativação.                      |
-| H-I06 | PO, operação e privacidade      | Antes dos ensaios hospedados, adjudicar EMAIL-H01/H02/H05/H06 no alcance aplicável, conta segregada, autorização de tratamento, destinatário, limites, interrupção, limpeza e autoridades de retomada.             |
+| ID    | Quem decide                     | Questão a resolver e critério de parada                                                                                                                                                                |
+| ----- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| H-I01 | Engenharia e PO                 | Provar D49 localmente com renovação, revogação, JWT residual e acesso direto. Antes do aceite operacional, repetir no ambiente autorizado e confirmar plano e custo.                                   |
+| H-I02 | Engenharia, segurança e PO      | Provar D50 localmente com concorrência e falhas do contador. Abertura bloqueada até comprovar cobertura direta do Auth hospedado ou obter nova decisão expressa do PO.                                 |
+| H-I03 | Responsável por identidade e PO | Simular D42 e D48, inclusive vínculo antes da prova de caixa. Atestar configuração sem segredos antes do primeiro piloto Google. Exigir prova real de vínculo e bloqueio de acesso prematuro.          |
+| H-I04 | Engenharia e privacidade        | Partir de D51. Antes de C02 decidir schema, RLS, escrita, retenção de tentativas, termos e descarte de cadastros incompletos. Autorizar migração e aplicação remota separadamente.                     |
+| H-I05 | Identity e email                | Validar intenção, prazos, pré-abertura, cookies e cache localmente com Mailpit. Confirmar o fluxo gerenciado em D2. Se falhar, rever EMAIL-01-B antes da ativação.                                     |
+| H-I06 | PO, operação e privacidade      | Antes dos ensaios hospedados, adjudicar EMAIL-H01/H02/H05/H06 no alcance aplicável, conta segregada, autorização de tratamento, destinatário, limites, interrupção, limpeza e autoridades de retomada. |
+
+C01 e as demais tarefas de C seguem o escopo de código autorizado. H-I03 e H-I05 orientam os testes locais de C04. As provas hospedadas ficam em D. REST D3 segue bloqueado.
 
 O plano do Resend não identifica o plano do Supabase. Documentar opções e custo incremental antes de contratar ou alterar requisitos. Não tornar o upgrade de plano uma decisão automática.
 
@@ -61,7 +70,7 @@ O plano do Resend não identifica o plano do Supabase. Documentar opções e cus
 2. **Antes de C.** Confirmar o SHA autorizado, ler AGENTS.md e os guias locais da versão instalada do Next. Planejar dados sintéticos e isolamento de saída. Não reutilizar produção, usuário de convite ou ambiente NUV-16. Não transportar exceções de CI ou testes de outra revisão.
 3. **Validação futura.** Separar testes determinísticos, integração local e prova hospedada. Para mudanças de código, seguir os testes do repositório, build, verificação do bundle cliente e revisão de privacidade. Não registrar um cenário como aprovado com prova de outra camada.
 4. **Operação.** Interromper se houver destinatário inesperado, vazamento, origem duvidosa, limite excedido ou submissão incerta. Não reenviar, trocar a chave ou mudar de canal. Rotular evidências por data, revisão, ambiente e classe de resultado. Sem tokens, identificadores de usuário, endereços ou logs brutos.
-5. **Reversão.** A etapa A é documental. Na futura ativação, definir como suspender a origem de cadastro e novos fluxos, preservar confirmação de e-mail, bloquear exposição de dados e verificar a imagem anterior. Reverter a aplicação não reverte configurações de Auth nem revoga mensagens já entregues.
+5. **Reversão.** A e B1 são documentais. Na futura ativação, definir como suspender a origem de cadastro e novos fluxos, preservar confirmação de e-mail, bloquear exposição de dados e verificar a imagem anterior. Reverter a aplicação não reverte configurações de Auth nem revoga mensagens já entregues.
 
 ## Critérios de encerramento
 

@@ -2,7 +2,7 @@
 
 [Contrato](../../docs/specs/SPEC-identity.md) · [Plano e condições H-I01 a H-I06](plan.md) · [D40–D46](../../docs/decisions/ADR-006-identity-autenticacao-e-conta.md)
 
-A autorização cobre apenas IDENTITY-01-A. As caixas registram trabalho a aceitar. Uma tarefa descrita ou uma simulação não comprova funcionamento em produção.
+A autorização atual cobre apenas a PR documental em Draft de [IDENTITY-01-B1](../../docs/specs/SPEC-identity.md#portfólio-e-aceite-de-rf-07). As caixas de A preservam o registro original anterior à integração pela [PR #77](https://github.com/jlima004/indicio-cult/pull/77). Uma tarefa descrita ou uma simulação não comprova funcionamento em produção.
 
 ## IDENTITY-01-A · Documentação em Draft
 
@@ -12,20 +12,26 @@ A autorização cobre apenas IDENTITY-01-A. As caixas registram trabalho a aceit
 - [ ] A04 · Rever o diff final, registrar CI e revisão independente no histórico da PR. Resolver ou adjudicar achados antes de propor integração.
 - [ ] A05 · Aguardar decisão específica sobre promoção e merge. Não publicar em produção.
 
+## B01 e B1 · Viabilidade e portfólio
+
+- [x] B01 · Análise de viabilidade concluída em 20/12/2026. Direções de desenho registradas em D47–D52. Nenhum teste T01–T14 executado.
+- [ ] B1 · Conferir mapa, contrato, plano e matriz, publicar em Draft e acompanhar a CI. Aguardar decisão humana sobre integração.
+
 ## Trabalho futuro sem autorização de execução
+
+Com B1 integrada, foundation e EMAIL-01-B, a autorização explícita de código para C01 permite começar sem Google real, SMTP externo ou plano pago. Confirmar o escopo autorizado antes de cada incremento. Configuração e migrações exigem decisões próprias.
 
 | Tarefa                                | Depende de                                        | Entrega e aceite                                                                                                                                    |
 | ------------------------------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| B01 · Viabilidade e modelo            | A integrada e autorização própria                 | Responder H-I01 a H-I05. Registrar alternativas e custos, fronteiras de dados e segregação de ambientes.                                            |
-| C01 · Sessão e autorização            | B01 aceita e autorização de código                | Cliente por requisição, principal validado, manutenção, cookies e cache. T01, T09, T11.                                                             |
-| C02 · Perfil, termos e RLS            | C01 e decisão específica de schema                | Perfil idempotente, termos versionados, bloqueio de estado incompleto. T02, T05, T10.                                                               |
-| C03 · Cadastro e entrada por senha    | C02, D44 viável e templates de B                  | Formulários e controles de abuso, adaptação de erros e confirmação simulada. T02, T03, T06.                                                         |
-| C04 · Callback compartilhado e Google | C02 e H-I03/H-I05                                 | PKCE, destino seguro, vínculo, troca única e posse. T04, T05. Integrar também a confirmação de C03 antes de fechar C.                               |
+| C01 · Sessão e autorização            | B1 integrada e autorização explícita de C01       | Começar pelos casos negativos de T01, T09 e T11. Cliente por requisição, principal validado, manutenção, cookies e cache.                           |
+| C02 · Perfil, termos e RLS            | C01 e decisão específica de schema (H-I04)        | Perfil idempotente, termos versionados, bloqueio de estado incompleto. T02, T05, T10.                                                               |
+| C03 · Cadastro e entrada por senha    | C02, desenho de D50 e EMAIL-01-B                  | Formulários e controles de abuso, adaptação de erros e confirmação simulada. T02, T03, T06.                                                         |
+| C04 · Callback compartilhado e Google | C02 e desenho local de H-I03/H-I05                | PKCE, destino seguro, Google sintético, vínculo, troca única e posse. T04, T05. Integrar também a confirmação de C03 antes de fechar C.             |
 | C05 · Recuperação e saída             | C03 e C04                                         | Finalidade restrita, validade, alteração de senha, revogação e saída local/global. T07–T09.                                                         |
 | C06 · Revisão do núcleo               | C01 a C05                                         | T01–T13 em isolamento, com T12 limitado à fronteira. Rever acessibilidade, concorrência, sessão, bundle e telemetria. Registrar lacunas hospedadas. |
 | D01 · Piloto SMTP                     | C06, H-I06 e autorização expressa para D2         | Confirmação e recuperação. T03, T04, T07, T08 e T14. Não iniciar o piloto com o cadastro público reaberto implicitamente.                           |
-| D02 · Google hospedado                | C06, H-I06 e autorização expressa de OAuth        | Escopos, termos, cancelamento, vínculo, titularidade e destinos em ambiente controlado. T04, T05, T08–T11.                                          |
-| D03 · Aceite operacional de RF-07     | D01 e D02, limites e restrições comprovados       | Reconciliar testes locais e hospedados, incluindo T06 e T09. Não autoriza abertura pública.                                                         |
+| D02 · Google hospedado                | C06, H-I06, atestação e autorização de OAuth      | Escopos, termos, cancelamento, vínculo, titularidade e destinos em ambiente controlado. T04, T05, T08–T11.                                          |
+| D03 · Aceite operacional de RF-07     | D01 e D02, limites e restrições comprovados       | Reconciliar testes locais e hospedados, incluindo Auth direto em T06 e limite absoluto em T09. Não autoriza abertura pública.                       |
 | E01 · Conta como consumidor           | C06, catalog após NUV-24 e autorização específica | Dados, endereços, favoritos, comunicações, e-mail secundário verificado, reverificação na troca, reautenticação e exclusão. Manter T10 e T13.       |
 | E02 · Integração de RF-08             | E01 e consumidores aplicáveis                     | Painel, pedidos e integrações com evidência efetiva. T12 exige orders. A compra sem conta continua disponível.                                      |
 | F01 · Decisão de abertura             | Aceites de release, D03 e E02 no alcance do MVP   | Autorização humana separada para produção e cadastros. Sem exceções automáticas.                                                                    |
@@ -52,6 +58,25 @@ Os casos abaixo definem o que deverá ser demonstrado. Nenhum caso funcional foi
 | T12  | Contato de pedido divergente, secundário pendente, lista incompleta                    | Contrato do consumidor recusa associação ambígua. Nenhuma conclusão de ausência a partir de busca parcial. Prova integrada pertence a orders.                                          |
 | T13  | Teclado, leitor de tela, telas pequenas e reentrada                                    | Mensagens acessíveis e neutras, foco previsível, saída segura e um único evento elegível de cadastro.                                                                                  |
 | T14  | Futuro piloto D2, exclusivamente com autorização própria                               | Inspeção separada de MIME, texto/HTML, autenticação no receptor, entrega, abertura humana, troca PKCE, sessão e descarte. Sem usar REST como contingência.                             |
+
+### Onde produzir a evidência
+
+| Caso | Simulação em C                           | Integração local autorizada em C                                        | Prova posterior                                                                          |
+| ---- | ---------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| T01  | Visitante e papel inválido               | Rotas, manutenção e autorização por recurso                             | Conferir isolamento no ambiente dos pilotos                                              |
+| T02  | Entradas inválidas e duplicadas          | Perfil, termos e concorrência no banco                                  | Verificar política efetiva de cadastro e senha sem reabertura pública                    |
+| T03  | Falha SMTP e pré-abertura                | Confirmação via Mailpit e reuso do link                                 | D01 com mensagem gerenciada                                                              |
+| T04  | Destinos e intenções adulterados         | Navegadores, abas, PKCE e falha de cookies                              | Retornos reais em D01 e D02                                                              |
+| T05  | Google sintético, colisão e cancelamento | RLS após vínculo sintético sem prova de posse                           | Só D02 comprova OAuth hospedado e vínculo real                                           |
+| T06  | Relógio, erros de transporte e bloqueios | Estado atômico compartilhado entre réplicas e reinícios                 | Provar chamadas diretas ao Auth hospedado para D03. O teste local não cobre esse caminho |
+| T07  | Respostas neutras e relógios distintos   | Mailpit, link de 1 h e código único de 5 min                            | D01 com recuperação de finalidade restrita                                               |
+| T08  | Falha parcial de revogação               | Duas sessões, JWT residual, acesso direto e novo login após recuperação | Confirmar revogação hospedada em D01 e D02                                               |
+| T09  | Limite absoluto e renovação              | Negar acesso no limite de 30 dias mesmo com token renovado              | Demonstrar prazo e recusa no ambiente autorizado                                         |
+| T10  | Troca de titular                         | RLS e acesso direto com dois titulares, inclusive em recuperação        | Revalidar políticas hospedadas e D42 em D02                                              |
+| T11  | Erros e destinos indevidos               | Dois navegadores, cookies, cache privado e telemetria                   | Inspecionar retornos dos pilotos                                                         |
+| T12  | Apenas contrato sintético                | Sem integração até orders                                               | Orders deve provar posse, divulgação autorizada e cobertura                              |
+| T13  | Reentrada e duplicação de evento         | Navegador e tecnologias assistivas                                      | Revalidar nas telas integradas de conta                                                  |
+| T14  | Sem aceite simulado                      | Mailpit não comprova entrega externa                                    | Exclusivo do piloto SMTP D2 autorizado (D01)                                             |
 
 ## Provas negativas obrigatórias
 

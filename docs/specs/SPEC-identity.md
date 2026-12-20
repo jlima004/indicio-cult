@@ -1,6 +1,6 @@
 # SPEC-identity — Autenticação e conta da vitrine
 
-**IDENTITY-01-A · Contrato documental de 20/12/2026.** D40–D46 ratificadas pelo PO. A mudança de precedência vale somente após merge autorizado. Implementação, configuração de provedores, testes reais, migrações, reabertura pública e deploy exigem decisões próprias.
+**IDENTITY-01-A · Contrato documental de 20/12/2026.** D40–D46 ratificadas pelo PO. A [PR #77](https://github.com/jlima004/indicio-cult/pull/77) integrou a etapa A. Implementação, configuração de provedores, testes reais, migrações, reabertura pública e deploy exigem decisões próprias.
 
 [ADR-006](../decisions/ADR-006-identity-autenticacao-e-conta.md) · [Mapa de capacidades](CAPABILITY-MAP.md) · [Plano](../../tasks/identity/plan.md) · [Tarefas e testes T01–T14](../../tasks/identity/todo.md)
 
@@ -146,6 +146,21 @@ Respostas privadas não autorizadas devem ser distinguíveis internamente de fal
 ## 8. Condições de aceite
 
 O [plano de entrega](../../tasks/identity/plan.md) separa revisão documental, implementação isolada, ativação e consumo comercial. A [matriz de aceite](../../tasks/identity/todo.md) define as evidências. Até validação específica, o estado hospedado de OAuth, antiautomação, prazos e políticas permanece não demonstrado. Não ativar e-mail por simples presença de configuração.
+
+### Portfólio e aceite de RF-07
+
+**IDENTITY-01-B1 · 20/12/2026.** O PO ratificou D47–D52 para a demonstração de portfólio do desenvolvedor. A B01 concluiu a análise de viabilidade sem executar T01–T14. Na leitura daquela data, o Supabase estava no Free, Google aparecia desativado, novos cadastros estavam suspensos e a confirmação estava ativa. Esse registro histórico não comprova ausência de credenciais salvas nem o estado atual.
+
+Após o merge autorizado de B1, a exceção de precedência do [mapa](CAPABILITY-MAP.md#dependências-externas-por-módulo) vale apenas para construir e testar RF-07 em isolamento. Com foundation e EMAIL-01-B, C01 ainda exige autorização explícita de código. Pode então começar sem Google real, SMTP externo ou plano pago. Permanecem D33–D46 nos demais pontos e todos os requisitos comerciais do PRD.
+
+- **D47 · Orçamento.** Limitar o custo recorrente adicional a **US$ 0**. Priorizar recursos existentes e gratuitos. Aceitar preparação manual, indisponibilidade ocasional e demonstração gravada. Domínio, equipe e infraestrutura existentes podem ter custos. Qualquer despesa nova exige decisão própria.
+- **D48 · Google.** Usar substitutos sintéticos sem credenciais reais apenas em isolamento. Nunca publicar login simulado. Antes do primeiro piloto Google, atestar a configuração OAuth no Supabase sem expor segredos. Exigir o fluxo real para aceite operacional. Aplicar D42 mesmo após vínculo automático. Sem prova suficiente de posse, bloquear também o acesso direto aos dados preexistentes. Se isso falhar, manter a ativação bloqueada.
+- **D49 · Sessão.** Demonstrar localmente o limite absoluto de 30 dias desde o início da sessão, sem reinício por renovação. Em cada recurso, inclusive no acesso direto ao banco com JWT residual, exigir prova de sessão ativa, titular, finalidade e autorização. Na dúvida, negar acesso privado. Preservar revogação e novo login após recuperação. Admin mantém política separada de oito horas com 2FA.
+- **D50 · Abuso.** Demonstrar D44 com estado compartilhado e atômico, preferencialmente em PostgreSQL local. Na janela de 15 minutos desde a primeira falha de senha, aplicar esperas de 1, 5 e 15 minutos na quinta, sexta e sétima falhas e de 15 nas seguintes. Manter todas as regras da seção 6, inclusive a duração integral de uma suspensão que ultrapasse a janela. Contagem por processo ou só por IP é insuficiente. A cobertura das chamadas diretas ao Auth hospedado continua pendente e bloqueia a abertura pública até resolução ou nova decisão expressa do PO.
+- **D51 · Dados e recuperação.** Usar perfil mínimo, aceite idempotente de termos versionados, marketing separado, RLS por titular, dados sintéticos e correio local capturado pelo Mailpit. Restringir a recuperação à sua finalidade. Distinguir o link de uma hora do código PKCE de uso único válido por cinco minutos. Proteger contra pré-abertura, verificar a gravação dos cookies e manter cache privado. Schema, migrações, configuração e implementação exigem autorizações próprias.
+- **D52 · Aceites.** A demonstração não encerra RF-07 operacional, RF-08 ou NUV-25. Manter cadastros suspensos, confirmação ativa e Magic Link e login por OTP fora da oferta inicial. Antes dos pilotos, cumprir H-I06, incluindo EMAIL-H01/H02/H05/H06 no alcance aplicável, e obter autorizações independentes para SMTP D2 e Google. REST D3 permanece bloqueado e fora de identity.
+
+O [plano](../../tasks/identity/plan.md#decisões-que-ainda-precisam-de-evidência) define como retomar cada pendência. Registrar separadamente os resultados simulados, locais e hospedados. Uma lacuna em uma camada continua aberta mesmo após sucesso em outra.
 
 ## 9. Referências técnicas oficiais
 
