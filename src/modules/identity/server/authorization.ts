@@ -31,18 +31,24 @@ type Resource<T> = {
   execute: (subject: string) => Promise<T>
 }
 
-type Decision =
-  { status: 'absent' | 'denied' | 'unavailable' } | { status: 'allowed'; subject: string }
+type SessionDecision =
+  | { status: 'denied' | 'unavailable' }
+  | { status: 'eligible'; subject: string; expiresAtMs: number }
 
-async function authorize(owner: Resource<unknown>['owner'], read: ReadSession): Promise<Decision> {
+export async function verifiedRequest() {
   const client = await createClient()
   const { data, error } = await client.auth.getClaims()
-  if (error) return { status: 'denied' }
-  if (!data) return { status: 'absent' }
+  if (error) return null
+  if (!data) return null
   const parsed = customerClaims.safeParse(data.claims)
-  if (!parsed.success) return { status: 'denied' }
-  const { sub, session_id, exp } = parsed.data
-  if ((await owner()) !== sub) return { status: 'denied' }
+  if (!parsed.success || Date.now() >= parsed.data.exp * 1000) return null
+  return { client, claims: parsed.data }
+}
+
+async function checkSession(read: ReadSession): Promise<SessionDecision> {
+  const request = await verifiedRequest()
+  if (!request) return { status: 'denied' }
+  const { sub, session_id, exp } = request.claims
   const state = await read({ subject: sub, sessionId: session_id })
   if (!state) return { status: 'unavailable' }
   const now = Date.now()
@@ -53,12 +59,12 @@ async function authorize(owner: Resource<unknown>['owner'], read: ReadSession): 
     state.purpose !== 'customer' ||
     state.eligible !== true ||
     !Number.isSafeInteger(state.createdAtMs) ||
-    state.createdAtMs > now ||
-    now - state.createdAtMs >= lifetimeMs ||
-    now >= exp * 1000
+    state.createdAtMs > now
   )
     return { status: 'denied' }
-  return { status: 'allowed', subject: sub }
+  const expiresAtMs = Math.min(exp * 1000, state.createdAtMs + lifetimeMs)
+  if (now >= expiresAtMs) return { status: 'denied' }
+  return { status: 'eligible', subject: sub, expiresAtMs }
 }
 
 // Em RSC, chamar sob Suspense, fora de use cache. Retornar apenas a projeção pública.
@@ -68,9 +74,12 @@ export async function withCustomerResource<T>(
 ) {
   const refused = { ok: false, message: 'Acesso indisponível.' } as const
   try {
-    const decision = await authorize(resource.owner, read)
-    if (decision.status !== 'allowed') return refused
-    return { ok: true, value: await resource.execute(decision.subject) } as const
+    const session = await checkSession(read)
+    if (session.status !== 'eligible') return refused
+    if ((await resource.owner()) !== session.subject) return refused
+    // A consulta de posse pode terminar após o vencimento do JWT ou da sessão.
+    if (Date.now() >= session.expiresAtMs) return refused
+    return { ok: true, value: await resource.execute(session.subject) } as const
   } catch {
     return refused
   }
