@@ -31,18 +31,22 @@ type Resource<T> = {
   execute: (subject: string) => Promise<T>
 }
 
-type Decision =
-  { status: 'absent' | 'denied' | 'unavailable' } | { status: 'allowed'; subject: string }
+type Decision = { status: 'denied' | 'unavailable' } | { status: 'allowed'; subject: string }
 
-async function authorize(owner: Resource<unknown>['owner'], read: ReadSession): Promise<Decision> {
+export async function verifiedRequest() {
   const client = await createClient()
   const { data, error } = await client.auth.getClaims()
-  if (error) return { status: 'denied' }
-  if (!data) return { status: 'absent' }
+  if (error) return null
+  if (!data) return null
   const parsed = customerClaims.safeParse(data.claims)
-  if (!parsed.success) return { status: 'denied' }
-  const { sub, session_id, exp } = parsed.data
-  if ((await owner()) !== sub) return { status: 'denied' }
+  if (!parsed.success || Date.now() >= parsed.data.exp * 1000) return null
+  return { client, claims: parsed.data }
+}
+
+async function authorize(owner: Resource<unknown>['owner'], read: ReadSession): Promise<Decision> {
+  const request = await verifiedRequest()
+  if (!request) return { status: 'denied' }
+  const { sub, session_id, exp } = request.claims
   const state = await read({ subject: sub, sessionId: session_id })
   if (!state) return { status: 'unavailable' }
   const now = Date.now()
@@ -58,6 +62,7 @@ async function authorize(owner: Resource<unknown>['owner'], read: ReadSession): 
     now >= exp * 1000
   )
     return { status: 'denied' }
+  if ((await owner()) !== sub) return { status: 'denied' }
   return { status: 'allowed', subject: sub }
 }
 

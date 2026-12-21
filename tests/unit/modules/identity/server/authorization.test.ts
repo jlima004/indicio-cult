@@ -93,9 +93,14 @@ it.each([
   { createdAtMs: NaN },
   { createdAtMs: limit },
 ])('T09 recusa estado incompatível %#', async (patch) => {
+  const owner = vi.fn(resource.owner)
   expect(
-    await withCustomerResource(resource, async () => ({ ...current, ...patch }) as typeof current),
+    await withCustomerResource(
+      { owner, execute },
+      async () => ({ ...current, ...patch }) as typeof current,
+    ),
   ).toEqual(denied)
+  expect(owner).not.toHaveBeenCalled()
   expect(execute).not.toHaveBeenCalled()
 })
 it('T09 fonte indisponível ou revogada após validação', async () => {
