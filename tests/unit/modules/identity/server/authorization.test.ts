@@ -125,6 +125,43 @@ it('T09 refresh intermediário não reinicia o prazo', async () => {
   }
   expect(execute).toHaveBeenCalledTimes(2)
 })
+it('T09 recusa antes de consultar a posse se a sessão vencer durante a leitura', async () => {
+  vi.setSystemTime(limit - 1)
+  const owner = vi.fn(resource.owner)
+  const result = await withCustomerResource({ owner, execute }, async () => {
+    vi.setSystemTime(limit)
+    return current
+  })
+  expect(result).toEqual(denied)
+  expect(owner).not.toHaveBeenCalled()
+  expect(execute).not.toHaveBeenCalled()
+})
+it.each([
+  { prazo: 'JWT', expiresAt: limit - 3600000, jwtExpiresAt: limit - 3600000 },
+  { prazo: 'sessão de 720 horas', expiresAt: limit, jwtExpiresAt: limit + 3600000 },
+])('T09 revalida o prazo de $prazo após consultar a posse', async ({ expiresAt, jwtExpiresAt }) => {
+  getClaims.mockResolvedValue({
+    data: { claims: { ...claims, exp: jwtExpiresAt / 1000 } },
+    error: null,
+  })
+  for (const delta of [-1, 0, 1]) {
+    vi.setSystemTime(expiresAt - 2)
+    execute.mockClear()
+    const owner = vi.fn(async () => {
+      vi.setSystemTime(expiresAt + delta)
+      return a
+    })
+    const result = await withCustomerResource({ owner, execute }, read)
+    expect(owner).toHaveBeenCalledTimes(1)
+    if (delta < 0) {
+      expect(result).toEqual({ ok: true, value: 'A' })
+      expect(execute).toHaveBeenCalledExactlyOnceWith(a)
+    } else {
+      expect(execute).not.toHaveBeenCalled()
+      expect(result).toEqual(denied)
+    }
+  }
+})
 it('T11 intercala sessões sem compartilhar principal ou decisão', async () => {
   const paused = Promise.withResolvers<typeof current>()
   const entered = Promise.withResolvers<void>()
