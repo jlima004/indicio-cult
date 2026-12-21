@@ -1,39 +1,19 @@
-import { createServerClient, type CookieOptions } from '@supabase/ssr'
+import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
 import { env, publicEnv } from '@/lib/env'
 import { loadMaintenanceHtml } from '@/lib/proxy/maintenance'
 import {
   decideProxyAction,
+  isProtectedPath,
   isHealthPath,
   isLivePath,
   isNuvemshopWebhookPath,
 } from '@/lib/proxy/rules'
+import { sessionResponse } from '@/lib/supabase/response'
 import type { Database } from '@/lib/supabase/database.types'
 
 export const RETRY_AFTER_SECONDS = 300
-
-type PendingCookie = {
-  name: string
-  value: string
-  options: CookieOptions
-}
-
-function applySupabaseResponseState(
-  response: NextResponse,
-  cookies: PendingCookie[],
-  headers: Record<string, string>,
-): NextResponse {
-  for (const { name, value, options } of cookies) {
-    response.cookies.set(name, value, options)
-  }
-
-  for (const [name, value] of Object.entries(headers)) {
-    response.headers.set(name, value)
-  }
-
-  return response
-}
 
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl
@@ -58,10 +38,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     return NextResponse.next()
   }
 
-  let response = NextResponse.next({ request: { headers: request.headers } })
-  const pendingCookies: PendingCookie[] = []
-  const pendingHeaders: Record<string, string> = {}
-
+  const pending = sessionResponse()
   const supabase = createServerClient<Database>(
     publicEnv.NEXT_PUBLIC_SUPABASE_URL,
     publicEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY,
@@ -71,25 +48,28 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
           return request.cookies.getAll()
         },
         setAll(cookiesToSet, headers) {
-          pendingCookies.push(...cookiesToSet)
-          Object.assign(pendingHeaders, headers)
-
-          for (const { name, value } of cookiesToSet) {
-            request.cookies.set(name, value)
+          pending.setAll(cookiesToSet, headers)
+          for (const { name, value, options } of cookiesToSet) {
+            if (
+              options.maxAge === 0 ||
+              (options.expires && options.expires.getTime() <= Date.now())
+            )
+              request.cookies.delete(name)
+            else request.cookies.set(name, value)
           }
-
-          response = applySupabaseResponseState(
-            NextResponse.next({ request: { headers: request.headers } }),
-            pendingCookies,
-            pendingHeaders,
-          )
         },
       },
     },
   )
 
-  const { data } = await supabase.auth.getClaims()
-  const hasVerifiedClaims = typeof data?.claims?.sub === 'string'
+  let hasVerifiedClaims = false
+  try {
+    const { data, error } = await supabase.auth.getClaims()
+    hasVerifiedClaims =
+      !error && typeof data?.claims?.sub === 'string' && data.claims.sub.trim().length > 0
+  } catch {
+    // Falha de Auth equivale a visitante apenas neste filtro preliminar.
+  }
   const action = decideProxyAction({
     pathname,
     maintenanceMode: false,
@@ -99,14 +79,15 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   if (action === 'redirect') {
     // TODO(identity): substituir este gate temporário pelo fluxo de login e,
     // para /admin, pela autorização por papel do módulo responsável.
-    return applySupabaseResponseState(
-      NextResponse.redirect(new URL('/', request.url), { status: 302 }),
-      pendingCookies,
-      pendingHeaders,
+    return pending.finish(
+      NextResponse.redirect(new URL('/', publicEnv.NEXT_PUBLIC_SITE_URL), { status: 302 }),
     )
   }
 
-  return response
+  return pending.finish(
+    NextResponse.next({ request: { headers: request.headers } }),
+    isProtectedPath(pathname),
+  )
 }
 
 export const config = {

@@ -36,6 +36,7 @@ const mocks = vi.hoisted(() => ({
       '<!doctype html><html><body>O arquivo está em ajuste. Voltamos em breve.</body></html>',
   ),
   publicEnv: {
+    NEXT_PUBLIC_SITE_URL: 'https://indiciocult.com.br',
     NEXT_PUBLIC_SUPABASE_URL: 'https://project.supabase.co',
     NEXT_PUBLIC_SUPABASE_ANON_KEY: 'anon-key',
   },
@@ -328,5 +329,45 @@ describe('fluxo request/response do Proxy', () => {
     )
     expect(response.headers.get('expires')).toBe('0')
     expect(response.headers.get('pragma')).toBe('no-cache')
+  })
+
+  describe('T11 respostas do Proxy', () => {
+    it.each(['normal', 'redirect', 'erro'])('protege %s com múltiplas escritas', async (mode) => {
+      mocks.getClaims.mockImplementationOnce(async () => {
+        await cookieAdapter?.setAll?.(
+          [{ name: 'old', value: '', options: { maxAge: 0, path: '/' } }],
+          { Pragma: 'no-cache', Expires: '0' },
+        )
+        await cookieAdapter?.setAll?.(
+          [{ name: 'new', value: 'ok', options: { httpOnly: true, secure: true } }],
+          {},
+        )
+        if (mode === 'erro') throw Error('privado')
+        return {
+          data: { claims: { sub: 'a' } },
+          error: mode === 'redirect' ? Error('privado') : null,
+        }
+      })
+      const response = await proxy(
+        request('/conta?next=https://example.org&code=privado', 'old=abc'),
+      )
+      expect(response.headers.get('cache-control')).toContain('no-store')
+      expect(response.headers.get('pragma')).toBe('no-cache')
+      expect(response.headers.get('expires')).toBe('0')
+      expect(response.cookies.get('old')?.maxAge).toBe(0)
+      expect(response.cookies.get('new')).toMatchObject({ httpOnly: true, secure: true })
+      if (mode === 'normal')
+        expect(response.headers.get('x-middleware-request-cookie')).not.toContain('old=')
+      else expect(getRedirectUrl(response)).toBe('https://indiciocult.com.br/')
+      expect(response.headers.get('referrer-policy')).toBe('no-referrer')
+    })
+    it('mantém checkout público e impede cache da conta mesmo sem refresh', async () => {
+      mocks.getClaims.mockRejectedValueOnce(Error('privado'))
+      const checkout = await proxy(request('/checkout'))
+      expect(checkout.status).toBe(200)
+      expect(checkout.headers.has('cache-control')).toBe(false)
+      mocks.getClaims.mockResolvedValueOnce({ data: { claims: { sub: 'a' } }, error: null })
+      expect((await proxy(request('/conta'))).headers.get('cache-control')).toContain('no-store')
+    })
   })
 })
