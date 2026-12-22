@@ -221,3 +221,41 @@ it('rejeita import fora do servidor', async () => {
     /Client Component/,
   )
 })
+
+it('T01 consulta a própria sessão antes e após a posse e recusa revogação', async () => {
+  const data = { subject: a, sessionId: sessionA, createdAtMs: start, expiresAtMs: limit }
+  const rpc = vi.fn().mockResolvedValue({ data, error: null })
+  vi.mocked(createServerClient).mockImplementation(
+    () => ({ auth: { getClaims }, rpc }) as unknown as ReturnType<typeof createServerClient>,
+  )
+  expect(await withCustomerResource(resource)).toEqual({ ok: true, value: 'A' })
+  expect(rpc).toHaveBeenCalledTimes(2)
+  expect(rpc).toHaveBeenCalledWith('identity_session')
+  execute.mockClear()
+  for (const response of [
+    { data: null, error: null },
+    { data, error: {} },
+    { data: { ...data, sessionId: sessionB }, error: null },
+    { data: { ...data, expiresAtMs: 'bad' }, error: null },
+  ]) {
+    rpc.mockResolvedValueOnce({ data, error: null }).mockResolvedValueOnce(response)
+    expect(await withCustomerResource(resource)).toEqual(denied)
+  }
+  expect(execute).not.toHaveBeenCalled()
+})
+
+it('T09 mantém o prazo específico menor durante owner', async () => {
+  const data = { subject: a, sessionId: sessionA, createdAtMs: start, expiresAtMs: limit - 1000 }
+  const rpc = vi.fn().mockResolvedValue({ data, error: null })
+  vi.mocked(createServerClient).mockImplementation(
+    () => ({ auth: { getClaims }, rpc }) as unknown as ReturnType<typeof createServerClient>,
+  )
+  vi.setSystemTime(limit - 1001)
+  const owner = vi.fn(async () => {
+    vi.setSystemTime(limit - 1000)
+    return a
+  })
+  expect(await withCustomerResource({ owner, execute })).toEqual(denied)
+  expect(owner).toHaveBeenCalledTimes(1)
+  expect(execute).not.toHaveBeenCalled()
+})
