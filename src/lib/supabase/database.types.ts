@@ -20,6 +20,7 @@ export type Database = {
         Returns: string
       }
       identity_profile: { Args: never; Returns: string }
+      identity_session: { Args: never; Returns: Json }
       identity_situation: { Args: never; Returns: Json }
     }
     Enums: {

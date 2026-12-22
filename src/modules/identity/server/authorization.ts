@@ -15,14 +15,21 @@ const customerClaims = z.object({
 type Principal = { subject: string; sessionId: string }
 type SessionState = Principal & {
   createdAtMs: number
+  expiresAtMs?: number
   active: boolean
   purpose: 'customer' | 'recovery'
   eligible: boolean
 }
 type ReadSession = (principal: Readonly<Principal>) => Promise<SessionState | null>
 
-// H-I01: o schema público ainda não oferece evidência atual de sessão e conta.
-const unavailable: ReadSession = async () => null
+// Only eligible password sessions produce a row. The RPC uses the same
+// request client as getClaims and accepts no principal from the caller.
+const projection = z.strictObject({
+  subject: z.uuid(),
+  sessionId: z.uuid(),
+  createdAtMs: z.int().positive(),
+  expiresAtMs: z.int().positive(),
+})
 
 type Resource<T> = {
   // Ler a posse do recurso no servidor. Vincular a operação ao mesmo recurso
@@ -33,7 +40,7 @@ type Resource<T> = {
 
 type SessionDecision =
   | { status: 'denied' | 'unavailable' }
-  | { status: 'eligible'; subject: string; expiresAtMs: number }
+  | { status: 'eligible'; subject: string; expiresAtMs: number; revalidate: () => Promise<boolean> }
 
 export async function verifiedRequest() {
   const client = await createClient()
@@ -45,11 +52,20 @@ export async function verifiedRequest() {
   return { client, claims: parsed.data }
 }
 
-async function checkSession(read: ReadSession): Promise<SessionDecision> {
+async function checkSession(read?: ReadSession): Promise<SessionDecision> {
   const request = await verifiedRequest()
   if (!request) return { status: 'denied' }
   const { sub, session_id, exp } = request.claims
-  const state = await read({ subject: sub, sessionId: session_id })
+  const { client } = request
+  async function current(): Promise<SessionState | null> {
+    if (read) return read({ subject: sub, sessionId: session_id })
+    const { data, error } = await client.rpc('identity_session')
+    if (error) return null
+    const parsed = projection.safeParse(data)
+    if (!parsed.success) return null
+    return { ...parsed.data, active: true, purpose: 'customer', eligible: true } as const
+  }
+  const state = await current()
   if (!state) return { status: 'unavailable' }
   const now = Date.now()
   if (
@@ -62,16 +78,29 @@ async function checkSession(read: ReadSession): Promise<SessionDecision> {
     state.createdAtMs > now
   )
     return { status: 'denied' }
-  const expiresAtMs = Math.min(exp * 1000, state.createdAtMs + lifetimeMs)
+  const expiresAtMs = Math.min(
+    exp * 1000,
+    state.createdAtMs + lifetimeMs,
+    state.expiresAtMs ?? Infinity,
+  )
   if (now >= expiresAtMs) return { status: 'denied' }
-  return { status: 'eligible', subject: sub, expiresAtMs }
+  const revalidate = async () => {
+    const latest = await current()
+    return (
+      latest?.subject === sub &&
+      latest.sessionId === session_id &&
+      latest.active === true &&
+      latest.purpose === 'customer' &&
+      latest.eligible === true &&
+      latest.createdAtMs === state.createdAtMs &&
+      Date.now() < (latest.expiresAtMs ?? Infinity)
+    )
+  }
+  return { status: 'eligible', subject: sub, expiresAtMs, revalidate }
 }
 
 // Em RSC, chamar sob Suspense, fora de use cache. Retornar apenas a projeção pública.
-export async function withCustomerResource<T>(
-  resource: Resource<T>,
-  read: ReadSession = unavailable,
-) {
+export async function withCustomerResource<T>(resource: Resource<T>, read?: ReadSession) {
   const refused = { ok: false, message: 'Acesso indisponível.' } as const
   try {
     const session = await checkSession(read)
@@ -79,6 +108,7 @@ export async function withCustomerResource<T>(
     if ((await resource.owner()) !== session.subject) return refused
     // A consulta de posse pode terminar após o vencimento do JWT ou da sessão.
     if (Date.now() >= session.expiresAtMs) return refused
+    if (!(await session.revalidate()) || Date.now() >= session.expiresAtMs) return refused
     return { ok: true, value: await resource.execute(session.subject) } as const
   } catch {
     return refused

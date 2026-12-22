@@ -75,3 +75,5 @@ O plano do Resend não identifica o plano do Supabase. Documentar opções e cus
 ## Critérios de encerramento
 
 RF-07 é aceito operacionalmente com autenticação por senha e Google, confirmação e recuperação demonstradas, revogação efetiva, controle de abuso e privacidade confirmados. O marco consumidor não fica pronto só com RF-07. RF-08 exige as funcionalidades próprias e as integrações do [PRD §10](../../docs/PRD.md#10-autenticação-e-conta-supabase). Nenhum desses marcos isoladamente comprova o fechamento de NUV-25.
+
+A [prova local H-I01-B](H-I01-B.md) registra a integração de C01 e C02. H-I01 continua aberta para avaliação das evidências.
