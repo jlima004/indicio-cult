@@ -43,6 +43,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('@/lib/env', () => ({ env: mocks.env, publicEnv: mocks.publicEnv }))
+vi.mock('@/lib/env/public', () => ({ publicEnv: mocks.publicEnv }))
 vi.mock('@/lib/proxy/maintenance', () => ({
   loadMaintenanceHtml: mocks.loadMaintenanceHtml,
 }))
@@ -371,3 +372,17 @@ describe('fluxo request/response do Proxy', () => {
     })
   })
 })
+
+it.each(['/entrar', '/criar-conta?_rsc=test', '/entrar/sessao'])(
+  'nega %s antes do SSR fora da pilha',
+  async (path) => {
+    vi.clearAllMocks()
+    vi.stubEnv('IDENTITY_LOCAL', '1')
+    const req = request(path, 'sb-127-auth-token=previous')
+    req.headers.set('rsc', '1')
+    const res = await proxy(req)
+    expect(res.status).toBe(404)
+    expect(res.headers.get('cache-control')).toContain('no-store')
+    expect(createServerClient).not.toHaveBeenCalled()
+  },
+)
