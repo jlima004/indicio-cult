@@ -75,14 +75,14 @@ async function boundaries(db) {
   await db.query('begin')
   try {
     await db.query('grant create on schema identity_limit to identity_limit_executor')
+    // Keep the owner role for the frozen calls too. ROLLBACK restores the migrator.
+    await db.query('set local role identity_limit_executor')
     for (const signature of ['reserve(text,bytea,bytea)', 'finish(text,bytea,uuid,text)']) {
       const definition = await scalar(db, 'select pg_get_functiondef($1::regprocedure)', [
         'identity_limit.' + signature,
       ])
       assert(definition.includes('clock_timestamp()'))
-      await db.query('set local role identity_limit_executor')
       await db.query(definition.replaceAll('clock_timestamp()', 'transaction_timestamp()'))
-      await db.query('reset role')
     }
     const origin = key()
     for (const offset of [-1, 0, 1]) {
@@ -232,7 +232,25 @@ async function mailbox(email) {
   throw new Error('capture unavailable')
 }
 
-async function authProof(db, settings) {
+// The pool runs on a different connection. Each ACL change must be committed
+// before checking the effective permission as the disposable application login.
+async function setFinishAccess(db, enabled) {
+  await db.query('begin')
+  try {
+    await db.query('set local role identity_limit_executor')
+    await db.query(
+      enabled
+        ? 'grant execute on function identity_limit.finish(text,bytea,uuid,text) to identity_limit_client'
+        : 'revoke execute on function identity_limit.finish(text,bytea,uuid,text) from identity_limit_client',
+    )
+    await db.query('commit')
+  } catch (error) {
+    await db.query('rollback')
+    throw error
+  }
+}
+
+async function authProof(db, client, settings) {
   const incidents = []
   const gate = localAttempts({ ...settings, incident: (e) => incidents.push(e) })
   const original = globalThis.fetch
@@ -276,25 +294,39 @@ async function authProof(db, settings) {
     assert.equal(await count(), 0)
     const sessions = () => scalar(db, 'select array_agg(id order by id)::text from auth.sessions')
     const before = await sessions()
+    const canFinish = () =>
+      scalar(
+        client,
+        "select has_function_privilege(current_user, 'identity_limit.finish(text,bytea,uuid,text)', 'EXECUTE')",
+      )
+    assert.equal(await canFinish(), true)
+    let revoked = false
     // Fail only the final write after a successful Auth response. Guard the existing sessions.
     globalThis.fetch = async (...args) => {
       const result = await original(...args)
       if (args[0].endsWith('grant_type=password')) {
         assert(result.ok)
-        await db.query(
-          'revoke execute on function identity_limit.finish(text,bytea,uuid,text) from identity_limit_client',
-        )
+        await setFinishAccess(db, false)
+        revoked = true
       }
       return result
     }
     try {
       assert.deepEqual(await gate.attempt(input), { state: 'unavailable' })
+      assert(revoked)
+      assert.equal(await canFinish(), false)
+      await assert.rejects(
+        client.query("select identity_limit.finish('login', $1, $2, 'uncertain')", [
+          key(),
+          randomUUID(),
+        ]),
+        { code: '42501' },
+      )
       assert((await sessions()) === before)
       assert.deepEqual(incidents, ['database_unavailable'])
     } finally {
-      await db.query(
-        'grant execute on function identity_limit.finish(text,bytea,uuid,text) to identity_limit_client',
-      )
+      await setFinishAccess(db, true)
+      assert.equal(await canFinish(), true)
     }
     globalThis.fetch = original
     await db.query(
@@ -410,7 +442,7 @@ async function run() {
     }
     await boundaries(db)
     await progression(db, client)
-    await authProof(db, {
+    await authProof(db, client, {
       databasePassword,
       hmacKey: key(),
       gateway: standalone ? { kind: 'standalone' } : { kind: 'cli', anonKey: status.ANON_KEY },
