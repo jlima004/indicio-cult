@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
+import { localDemo } from '@/modules/identity/server/demo'
 import { env, publicEnv } from '@/lib/env'
 import { loadMaintenanceHtml } from '@/lib/proxy/maintenance'
 import {
@@ -39,6 +40,18 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   }
 
   const pending = sessionResponse()
+  const account = /^\/(entrar|criar-conta)(?:[/.]|$)/i.test(pathname)
+  if (account) {
+    const write = pathname === '/entrar/sessao'
+    if (
+      !localDemo(request.headers, write) ||
+      (write ? request.method !== 'POST' : !['GET', 'HEAD'].includes(request.method)) ||
+      [...request.nextUrl.searchParams.keys()].some((key) => key !== '_rsc')
+    )
+      return pending.finish(new NextResponse(null, { status: 404 }))
+    // Only the final handler may commit a mutation's cookies.
+    if (write) return pending.finish(NextResponse.next())
+  }
   const supabase = createServerClient<Database>(
     publicEnv.NEXT_PUBLIC_SUPABASE_URL,
     publicEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY,
@@ -86,7 +99,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
   return pending.finish(
     NextResponse.next({ request: { headers: request.headers } }),
-    isProtectedPath(pathname),
+    account || isProtectedPath(pathname),
   )
 }
 

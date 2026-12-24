@@ -1,0 +1,203 @@
+.shell {
+  min-height: 100dvh;
+  display: flex;
+  overflow-wrap: anywhere;
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 0 1.5rem;
+}
+.panel header,
+.panel footer,
+.cta,
+.accept,
+.password {
+  display: flex;
+  align-items: center;
+}
+.panel header {
+  justify-content: space-between;
+  min-height: 5rem;
+  border-bottom: 0.0625rem solid var(--color-border);
+  gap: 1rem;
+}
+.logo {
+  background: url('/images/og/indicio-cult-logo.svg') left center/contain no-repeat;
+  width: 5.25rem;
+  height: 3.5rem;
+}
+.micro,
+.cta {
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  font-weight: 500;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+.panel main {
+  padding: 3.5rem 0;
+  max-width: 29.375rem;
+  width: 100%;
+  margin-inline: auto;
+}
+.panel main > .micro,
+.panel footer,
+.lead,
+.hint,
+.links,
+.panel fieldset > .micro {
+  color: var(--color-muted);
+}
+.panel h1 {
+  font: 500 2.25rem/2.625rem var(--font-cormorant);
+  letter-spacing: -0.0125em;
+  margin: 1.375rem 0 2rem;
+}
+.panel h1:has(+ .lead) {
+  margin-bottom: 0.875rem;
+}
+.lead {
+  margin: 0 0 2rem;
+}
+.panel p + .lead {
+  margin-top: 1.5rem;
+}
+.panel fieldset {
+  min-width: 0;
+}
+.panel label,
+.links,
+.hint,
+.password button {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.panel label {
+  display: block;
+  margin-bottom: 0.5rem;
+}
+.panel input:not([type='checkbox']) {
+  width: 100%;
+  min-height: 3.25rem;
+  background: var(--color-card);
+  border: 0.0625rem solid var(--color-muted);
+  padding: 0.75rem 1rem;
+  border-radius: 0;
+}
+.panel input + label {
+  margin-top: 1.25rem;
+}
+.panel :focus-visible {
+  outline: 0.125rem solid var(--color-fg);
+  outline-offset: 0.1875rem;
+}
+.panel button,
+.panel a {
+  min-height: 3rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+}
+.panel button:disabled {
+  cursor: wait;
+}
+.password {
+  position: relative;
+}
+.password input[type] {
+  padding-right: 6rem;
+}
+.password button {
+  position: absolute;
+  right: 0;
+  padding-inline: 1rem;
+}
+.hint,
+.error:not(:empty) {
+  margin-top: 0.75rem;
+}
+.error,
+.changed {
+  color: var(--color-accent);
+}
+.changed:not(:target) {
+  display: none;
+}
+.panel .cta {
+  width: 100%;
+  justify-content: space-between;
+  gap: 0.875rem;
+  margin: 2.5rem 0 1.5rem;
+}
+.links {
+  border-top: 0.0625rem solid var(--color-border);
+  padding-top: 0.75rem;
+}
+.links a,
+.links button {
+  color: var(--color-fg);
+  text-decoration: underline;
+  text-underline-offset: 0.1875rem;
+}
+.panel fieldset > .micro {
+  margin: 2rem 0 1rem;
+}
+.panel .accept {
+  display: flex;
+  gap: 0.75rem;
+  min-height: 3rem;
+  margin-top: 0.875rem;
+  cursor: pointer;
+}
+.accept input {
+  width: 1.125rem;
+  height: 1.125rem;
+  accent-color: var(--color-fg);
+}
+.panel footer {
+  display: none;
+}
+@media (min-width: 60rem) {
+  .panel {
+    width: 54.166667%;
+    padding: 0 4vw 0 4.44vw;
+  }
+  .logo {
+    width: 6.5rem;
+    height: 3.75rem;
+  }
+  .panel main {
+    margin: auto;
+    padding: 3rem 0 4.25rem;
+    position: relative;
+    right: 1vw;
+  }
+  .panel main:has(input[autocomplete='current-password']) {
+    padding-bottom: 5.75rem;
+  }
+  .panel h1 {
+    font-size: 3rem;
+    line-height: 3.25rem;
+    margin: 1.625rem 0 2.25rem;
+  }
+  .panel .cta {
+    width: auto;
+    margin: 2.25rem 0 1.25rem;
+  }
+  .panel footer {
+    display: flex;
+    gap: 1rem;
+    padding-bottom: 2.75rem;
+  }
+  .panel footer span {
+    width: 2.25rem;
+    height: 0.0625rem;
+    background: var(--color-muted);
+  }
+  .photo {
+    flex: 1;
+    background: url('/images/system/conta.webp') center/cover no-repeat;
+  }
+}

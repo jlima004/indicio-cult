@@ -1,6 +1,24 @@
+import Link from 'next/link'
 import type { ReactNode } from 'react'
+import styles from './account.module.css'
 
-// Namespace reservado: o módulo identity será o dono deste layout.
+export const metadata = { robots: { index: false, follow: false }, referrer: 'no-referrer' }
 export default function AccountLayout({ children }: { children: ReactNode }) {
-  return children
+  return (
+    <div className={styles.shell}>
+      <div className={styles.panel}>
+        <header>
+          <Link prefetch={false} href="/" aria-label="Indicio Cult" className={styles.logo} />
+          <Link prefetch={false} className={styles.micro} href="/">
+            Voltar à loja
+          </Link>
+        </header>
+        <main>{children}</main>
+        <footer className={styles.micro}>
+          Indicio Cult <span /> Brasil, sempre cult.
+        </footer>
+      </div>
+      <div className={styles.photo} aria-hidden="true" />
+    </div>
+  )
 }
