@@ -12,7 +12,10 @@ export async function Account({ signup }: { signup: boolean }) {
   if (!session) return <AccountForm initial={signup ? 'signup' : 'login'} />
   const status = await mySituation()
   if (!status) return <AccountForm initial="unknown" />
-  if (status.eligible) redirect('/')
+  if (status.eligible) {
+    if (signup) redirect('/')
+    return <AccountForm initial="active" />
+  }
   if (!signup) redirect('/criar-conta')
   return <AccountForm initial="complete" terms={status} />
 }

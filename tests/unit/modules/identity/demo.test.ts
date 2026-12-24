@@ -113,3 +113,21 @@ it('somente created emite sign_up e revalida elegibilidade', async () => {
   expect(mocks.track).toHaveBeenCalledExactlyOnceWith('sign_up', {})
   expect(mocks.mySituation).toHaveBeenCalledTimes(3)
 })
+
+it('encerra somente a sessão atual e devolve a exclusão do cookie', async () => {
+  const pending = sessionResponse()
+  const signOut = vi.fn(async () => {
+    pending.setAll([{ name: 'sb-127-auth-token', value: '', options: { maxAge: 0 } }], {})
+    return { error: null }
+  })
+  mocks.createRouteClient.mockResolvedValue({
+    client: { auth: { signOut } },
+    finish: pending.finish,
+  })
+  const response = await post({ action: 'logout' })
+  expect(signOut).toHaveBeenCalledExactlyOnceWith({ scope: 'local' })
+  expect(await response.json()).toEqual({ state: 'signedOut' })
+  expect(response.headers.get('set-cookie')).toContain('Max-Age=0')
+  expect(mocks.attempt).not.toHaveBeenCalled()
+  expect(mocks.completeProfile).not.toHaveBeenCalled()
+})

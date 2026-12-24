@@ -7,6 +7,7 @@ const titles = {
   signup: 'Criar conta',
   complete: 'Concluir cadastro',
   requested: 'Confira seu e-mail',
+  active: 'Minha conta',
   unknown: 'Minha sessão',
 }
 const unavailable = 'Não foi possível continuar agora. Tente novamente mais tarde.'
@@ -39,6 +40,7 @@ export function AccountForm({ initial, terms }: { initial: Screen; terms?: Terms
   const signup = screen === 'signup'
   const credentials = signup || screen === 'login'
   const complete = screen === 'complete'
+  const active = screen === 'active'
   useEffect(() => {
     function clear() {
       form.current?.reset()
@@ -63,7 +65,7 @@ export function AccountForm({ initial, terms }: { initial: Screen; terms?: Terms
     if (lock.current) return
     const node = event.currentTarget
     const data = new FormData(node)
-    const logout = (event.nativeEvent as SubmitEvent).submitter?.id === 'logout'
+    const logout = active || (event.nativeEvent as SubmitEvent).submitter?.id === 'logout'
     const email = String(data.get('email') ?? '')
     const password = String(data.get('password') ?? '')
     const displayName = String(data.get('displayName') ?? '')
@@ -137,10 +139,12 @@ export function AccountForm({ initial, terms }: { initial: Screen; terms?: Terms
   }
   return (
     <>
+      {!active && <p className={s.micro}>Minha conta</p>}
       <h1 id="title" tabIndex={-1}>
         {titles[screen]}
         <span className="text-accent">.</span>
       </h1>
+      {active && <p className={s.lead}>Sua sessão está ativa.</p>}
       {signup && (
         <p className={s.lead}>
           Confirme seu e-mail e entre com a senha que escolher. Depois, informe seu nome e aceite os
@@ -212,11 +216,12 @@ export function AccountForm({ initial, terms }: { initial: Screen; terms?: Terms
             <p id="status" role="status" tabIndex={-1} className={s.error}>
               {busy ? 'Processando…' : error}
             </p>
-            {screen === 'unknown' ? (
+            {screen === 'unknown' && (
               <a href="/criar-conta" className={s.cta}>
                 Retomar <Arrow />
               </a>
-            ) : (
+            )}
+            {(credentials || complete) && (
               <button className={s.cta} type="submit">
                 {signup ? 'Continuar' : titles[screen]} <Arrow />
               </button>

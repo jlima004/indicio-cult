@@ -13,10 +13,7 @@ export default function AccountLayout({ children }: { children: ReactNode }) {
             Voltar à loja
           </Link>
         </header>
-        <main>
-          <p className={styles.micro}>Minha conta</p>
-          {children}
-        </main>
+        <main>{children}</main>
         <footer className={styles.micro}>
           Indicio Cult <span /> Brasil, sempre cult.
         </footer>
