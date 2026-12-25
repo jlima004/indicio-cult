@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
-import { localDemo } from '@/modules/identity/server/demo'
+import { callbackAllowed, localDemo } from '@/modules/identity/server/demo'
 import { env, publicEnv } from '@/lib/env'
 import { loadMaintenanceHtml } from '@/lib/proxy/maintenance'
 import {
@@ -18,6 +18,11 @@ export const RETRY_AFTER_SECONDS = 300
 
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl
+  const callback = /^\/auth\/callback(?:[/.]|$)/i.test(pathname)
+  function callbackResponse(response: NextResponse) {
+    response.headers.set('x-robots-tag', 'noindex, nofollow')
+    return sessionResponse().finish(response)
+  }
 
   if (
     decideProxyAction({
@@ -31,8 +36,14 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     })
     response.headers.set('Content-Type', 'text/html; charset=utf-8')
     response.headers.set('Retry-After', String(RETRY_AFTER_SECONDS))
-    return response
+    return callback ? callbackResponse(response) : response
   }
+  if (callback)
+    return callbackResponse(
+      pathname === '/auth/callback' && callbackAllowed(request)
+        ? NextResponse.next()
+        : new NextResponse(null, { status: 404 }),
+    )
 
   // Endpoints operacionais e webhooks não dependem de sessão da loja.
   if (isHealthPath(pathname) || isLivePath(pathname) || isNuvemshopWebhookPath(pathname)) {

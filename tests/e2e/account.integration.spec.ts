@@ -26,7 +26,7 @@ async function mailbox(path: string) {
   expect(r.ok).toBe(true)
   return r.json()
 }
-async function confirm(email: string, type = 'signup') {
+async function link(email: string, type = 'signup') {
   const messages = (await mailbox('messages')).messages.filter(
     (m: { To: { Address: string }[] }) => m.To[0]?.Address === email,
   )
@@ -39,8 +39,14 @@ async function confirm(email: string, type = 'signup') {
       !url.password &&
       url.pathname === '/auth/v1/verify' &&
       url.searchParams.get('type') === type &&
-      [app, app + '/'].includes(url.searchParams.get('redirect_to')!),
+      (type === 'signup'
+        ? url.searchParams.get('redirect_to') === app + '/auth/callback'
+        : [app, app + '/'].includes(url.searchParams.get('redirect_to')!)),
   ).toBe(true)
+  return url
+}
+async function recoveryControl(email: string) {
+  const url = await link(email, 'recovery')
   async function click() {
     const result = await fetch(url, { redirect: 'manual' })
     expect([302, 303].includes(result.status)).toBe(true)
@@ -53,6 +59,76 @@ async function confirm(email: string, type = 'signup') {
   expect((await rpc(otp!, 'situation')) === null).toBe(true)
   expect((await click()) === null).toBe(true)
 }
+const intent = 'ic-signup'
+async function localOnly(page: Page) {
+  // CDP intercepts every hop, including the targets of HTTP redirects.
+  const client = await page.context().newCDPSession(page)
+  await client.send('Fetch.enable')
+  let verifying = false
+  client.on('Fetch.requestPaused', async ({ requestId, request, resourceType }) => {
+    const u = new URL(request.url)
+    const expectedHop =
+      !verifying ||
+      resourceType !== 'Document' ||
+      (u.origin === app && u.pathname === '/auth/callback')
+    if (resourceType === 'Document') verifying = u.origin === api
+    const safe =
+      expectedHop &&
+      !u.username &&
+      !u.password &&
+      ((u.origin === app &&
+        (/^\/(?:$|_next\/|entrar(?:\/sessao)?$|criar-conta$|auth\/callback$|favicon|images?\/|fonts?\/)/.test(
+          u.pathname,
+        ) ||
+          resourceType !== 'Document')) ||
+        (u.origin === api &&
+          u.pathname === '/auth/v1/verify' &&
+          u.searchParams.get('type') === 'signup' &&
+          u.searchParams.get('redirect_to') === app + '/auth/callback'))
+    if (safe) await client.send('Fetch.continueRequest', { requestId }).catch(() => {})
+    else
+      await client
+        .send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' })
+        .catch(() => {})
+  })
+}
+async function visit(page: Page, url: URL, positive: boolean) {
+  const responses: string[] = []
+  page.on('response', observe)
+  function observe(r: import('@playwright/test').Response) {
+    const u = new URL(r.url())
+    if (
+      u.origin === app &&
+      u.pathname === '/auth/callback' &&
+      r.status() === 303 &&
+      r.headers()['cache-control']?.includes('no-store') &&
+      r.headers()['referrer-policy'] === 'no-referrer' &&
+      r.headers()['x-robots-tag']?.includes('noindex') &&
+      !r.headers()['set-cookie']?.includes('sb-')
+    )
+      responses.push(u.search)
+  }
+  try {
+    await page.goto(url.href)
+    await page.waitForFunction(() => location.href === 'http://127.0.0.1:3000/entrar')
+  } catch {
+    throw Error('Falha na navegação local de confirmação')
+  } finally {
+    page.off('response', observe)
+  }
+  expect(responses.length).toBe(1)
+  expect(/^\?code=[a-f0-9-]{36}$/.test(responses[0]!)).toBe(positive)
+  expect(
+    (await page.context().cookies()).some((c) => c.name === intent || c.name.startsWith('sb-')),
+  ).toBe(false)
+  await expect(page.locator('#email')).toBeVisible()
+  await expect(page.locator('#retorno')).toBeFocused()
+}
+async function confirm(page: Page, email: string) {
+  const url = await link(email)
+  await visit(page, url, true)
+  await visit(page, url, false)
+}
 async function token(page: Page) {
   const cookies = (await page.context().cookies(app))
     .filter((c) => c.name.startsWith('sb-127-auth-token'))
@@ -62,6 +138,44 @@ async function token(page: Page) {
     .join('')
     .replace(/^base64-/, '')
   return JSON.parse(Buffer.from(raw, 'base64url').toString()).access_token as string
+}
+// Keep a real, eligible password session while the same browser confirms a different address.
+async function race(page: Page) {
+  const email = randomUUID() + '@example.invalid'
+  const start = await page.request.post(app + '/entrar/sessao', {
+    headers: { origin: app, 'x-identity': '1' },
+    data: { action: 'signup', email, password: randomUUID() },
+    maxRedirects: 0,
+  })
+  expect((await start.json()).state).toBe('requested')
+  const r = await fetch(await link(email), { redirect: 'manual' })
+  const url = new URL(r.headers.get('location')!)
+  expect(
+    url.origin === app &&
+      !url.username &&
+      !url.password &&
+      url.pathname === '/auth/callback' &&
+      !url.hash &&
+      /^\?code=[a-f0-9-]{36}$/.test(url.search),
+  ).toBe(true)
+  const original = await token(page)
+  const callback = async (method = 'GET', headers = {}) => {
+    const result = await page.request
+      .fetch(url.href, { method, headers, maxRedirects: 0 })
+      .catch(() => {
+        throw Error('Retorno local indisponível')
+      })
+    expect(result.status()).toBe(method === 'GET' && !Object.keys(headers).length ? 303 : 404)
+    expect(result.headers()['cache-control']).toContain('no-store')
+    expect(result.headers()['set-cookie']?.includes('sb-') ?? false).toBe(false)
+  }
+  await callback('HEAD')
+  await callback('GET', { purpose: 'prefetch' })
+  expect((await page.context().cookies()).some((c) => c.name === intent)).toBe(true)
+  await Promise.all([callback(), callback()])
+  await callback()
+  expect((await page.context().cookies()).some((c) => c.name === intent)).toBe(false)
+  expect((await token(page)) === original).toBe(true)
 }
 async function navigate(page: Page, path: string) {
   const response = await page.goto(app + path)
@@ -78,12 +192,29 @@ async function submit(page: Page, email: string, password: string) {
   const r = await response
   expect(r.status()).toBe(200)
   expect(r.headers()['cache-control']).toContain('no-store')
-  if ((await r.headerValues('set-cookie')).length) {
+  const writes = await r.headerValues('set-cookie')
+  if (writes.some((c) => c.startsWith('sb-127-auth-token'))) {
     await expect(page.locator('#displayName')).toBeVisible()
     return 'continue'
   }
   const body = await r.json()
-  if (body.state !== 'continue') expect((await r.headerValues('set-cookie')).length).toBe(0)
+  if (body.state === 'requested') {
+    expect(
+      writes.every(
+        (c) =>
+          c.startsWith(intent + '=') &&
+          /HttpOnly/i.test(c) &&
+          /SameSite=Lax/i.test(c) &&
+          /Path=\//.test(c) &&
+          /Max-Age=300/.test(c),
+      ),
+    ).toBe(true)
+    const jar = (await page.context().cookies()).filter((c) => c.name === intent)
+    expect(
+      jar.length === 1 && jar[0]?.httpOnly && jar[0].sameSite === 'Lax' && jar[0].path === '/',
+    ).toBe(true)
+    await expect(page.locator('#title')).toBeFocused()
+  } else expect(writes.length).toBe(0)
   if (body.state === 'denied') {
     expect(JSON.stringify(body) === '{"state":"denied"}' && page.url() === app + '/entrar').toBe(
       true,
@@ -98,6 +229,7 @@ async function submit(page: Page, email: string, password: string) {
 }
 test('T13 teclado, largura, foco e privacidade', async ({ page, baseURL }) => {
   expect(baseURL === app).toBe(true)
+  await localOnly(page)
   let photos = 0
   page.on('request', (r) => {
     if (r.url().includes('conta.webp')) photos++
@@ -138,17 +270,39 @@ test('T02 T03 T06 T08 T11 confirmação, isolamento e saída', async ({ browser,
       maxRedirects: 0,
     })
     expect(forged.status()).toBe(404)
-    for (const address of [email, email, other]) {
-      await navigate(first, '/criar-conta')
-      expect(await submit(first, address, password)).toBe('requested')
-      await expect(first.getByText('Ir para entrar')).toBeVisible()
+    await localOnly(first)
+    await localOnly(second)
+    const tab = await a.newPage()
+    await localOnly(tab)
+    for (const [target, address] of [
+      [first, email],
+      [first, email],
+      [tab, other],
+      [second, other],
+    ] as const) {
+      await navigate(target, '/criar-conta')
+      expect(await submit(target, address, password)).toBe('requested')
+      await expect(target.getByText('Ir para entrar')).toBeVisible()
     }
-    expect((await a.cookies()).length).toBe(0)
+    expect((await a.cookies()).every((c) => c.name === intent)).toBe(true)
+    await tab.close()
+    // Independent cookies. C03-A still refuses a repeated address within its window.
+    const duplicate = await browser.newPage()
+    try {
+      await localOnly(duplicate)
+      await navigate(duplicate, '/criar-conta')
+      expect(await submit(duplicate, email, password)).toBe('requested')
+      await duplicate.getByRole('button', { name: 'Reiniciar cadastro' }).click()
+      await expect(duplicate.locator('#email')).toBeVisible()
+      expect((await duplicate.context().cookies()).length).toBe(0)
+    } finally {
+      await duplicate.close()
+    }
     await navigate(first, '/entrar')
     expect(await submit(first, email, password)).toBe('denied')
     expect(await submit(first, randomUUID() + '@example.invalid', password)).toBe('denied')
-    await confirm(email)
-    await confirm(other)
+    await confirm(first, email)
+    await confirm(second, other)
     expect(await submit(first, email, password)).toBe('continue')
     await expect(first.locator('#displayName')).toBeVisible()
     await first.reload()
@@ -167,7 +321,7 @@ test('T02 T03 T06 T08 T11 confirmação, isolamento e saída', async ({ browser,
       redirect: 'error',
     })
     expect(recovery.ok).toBe(true)
-    await confirm(email, 'recovery')
+    await recoveryControl(email)
     expect((await rpc(original, 'profile')) === null).toBe(true)
     await navigate(second, '/entrar')
     expect(await submit(second, other, password)).toBe('continue')
@@ -192,6 +346,7 @@ test('T02 T03 T06 T08 T11 confirmação, isolamento e saída', async ({ browser,
     expect((await rpc(independent, 'profile')) === null).toBe(true)
     await first.reload()
     expect(!(await first.content()).includes(name)).toBe(true)
+    await race(first)
     const before = await rpc(current, 'session')
     const sessionCookies = (await a.cookies(app))
       .filter((c) => c.name.startsWith('sb-127-auth-token'))
@@ -271,6 +426,7 @@ test('T02 revisão, colagem e conclusões simultâneas', async ({ page, baseURL 
     redirect: 'error',
   })
   expect(denied.status).toBe(422)
+  await localOnly(page)
   await navigate(page, '/criar-conta')
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: app })
   await page.evaluate(() => navigator.clipboard.writeText('🔒'.repeat(7)))
@@ -279,8 +435,15 @@ test('T02 revisão, colagem e conclusões simultâneas', async ({ page, baseURL 
   expect(Array.from(await page.inputValue('#password')).length).toBe(7)
   await page.evaluate(() => navigator.clipboard.writeText(''))
   expect(await submit(page, email, password)).toBe('requested')
-  await confirm(email)
-  await navigate(page, '/entrar')
+  const reader = await page.context().browser()!.newPage()
+  try {
+    await localOnly(reader)
+    const url = await link(email)
+    await visit(reader, url, true)
+    await visit(page, url, false)
+  } finally {
+    await reader.close()
+  }
   expect(await submit(page, email, password)).toBe('continue')
   await page.setViewportSize({ width: 390, height: 814 })
   await page.evaluate(() => document.fonts.ready.then(() => true))
