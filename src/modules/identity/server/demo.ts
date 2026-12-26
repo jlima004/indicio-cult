@@ -40,3 +40,17 @@ export function localDemo(headers: Pick<Headers, 'get'>, write = false) {
     gateway: { kind: 'cli' as const, anonKey: anon },
   }
 }
+
+export function callbackAllowed(request: Request) {
+  const { headers } = request
+  return (
+    request.method === 'GET' &&
+    !!localDemo(headers) &&
+    !headers.has('next-router-prefetch') &&
+    !headers.has('next-router-segment-prefetch') &&
+    !headers.has('rsc') &&
+    !['purpose', 'sec-purpose', 'x-purpose', 'x-moz'].some((h) =>
+      /prefetch|prerender/i.test(headers.get(h) ?? ''),
+    )
+  )
+}

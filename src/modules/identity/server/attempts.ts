@@ -3,6 +3,7 @@ import 'server-only'
 import { createHmac } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 
+import { AuthClient } from '@supabase/supabase-js'
 import { Pool } from 'pg'
 
 type Action = 'login' | 'signup'
@@ -12,7 +13,9 @@ type Session = { access_token: string; refresh_token: string }
 type ResponseState =
   { state: 'denied' | 'requested' | 'unavailable' } | { state: 'authenticated'; session: Session }
 
+export type Signup = { auth: InstanceType<typeof AuthClient>; email: string; subject: string }
 type LocalSettings = {
+  rememberSignup?: (signup: Signup) => void
   databasePassword: string
   hmacKey: Buffer
   // Only a disposable local stack. No caller-selected host, DSN, headers or URLs.
@@ -73,6 +76,30 @@ export function localAttempts(settings: LocalSettings) {
     })
   }
 
+  function signupClient() {
+    return new AuthClient({
+      url: 'http://127.0.0.1:58321' + (cli ? '/auth/v1' : ''),
+      headers: cli ? { apikey: gateway.anonKey } : {},
+      flowType: 'pkce',
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+      fetch: (url, options) => {
+        if (
+          String(url).includes('/signup') &&
+          JSON.parse(String(options?.body)).code_challenge_method !== 's256'
+        )
+          throw Error('PKCE')
+        return fetch(url, {
+          ...options,
+          redirect: 'error',
+          cache: 'no-store',
+          signal: AbortSignal.timeout(8000),
+        })
+      },
+    })
+  }
+
   async function discard(token: string) {
     try {
       const result = await post('/logout?scope=local', {}, token)
@@ -120,30 +147,42 @@ export function localAttempts(settings: LocalSettings) {
     let outcome: Outcome = 'uncertain'
     let session: Session | undefined
     let freshToken: string | undefined
+    let signup: Signup | undefined
     try {
-      const result = await post(action === 'login' ? '/token?grant_type=password' : '/signup', {
-        email,
-        password,
-      })
-      const data = await result.json()
-      if (result.ok && typeof data?.access_token === 'string' && data.access_token)
-        freshToken = data.access_token
-      if (
-        result.ok &&
-        action === 'login' &&
-        freshToken &&
-        typeof data?.refresh_token === 'string' &&
-        data.refresh_token &&
-        data.user?.email === email &&
-        data.user.email_confirmed_at
-      ) {
-        session = { access_token: freshToken, refresh_token: data.refresh_token }
-        outcome = 'success'
-      } else if (result.ok && action === 'signup' && !freshToken && data?.id) {
-        outcome = 'success'
+      if (action === 'signup') {
+        const auth = signupClient()
+        const { data, error } = await auth.signUp({
+          email,
+          password,
+          options: { emailRedirectTo: 'http://127.0.0.1:3000/auth/callback' },
+        })
+        freshToken = data.session?.access_token
+        if (!error && !data.session && data.user?.id && data.user.email === email) {
+          signup = { auth, email, subject: data.user.id }
+          outcome = 'success'
+        } else if (!error || !error.status || error.status >= 500) incident('auth_indeterminate')
       } else {
-        outcome = classify(action, result.status, data?.error_code)
-        if (result.ok || result.status >= 500) incident('auth_indeterminate')
+        const result = await post('/token?grant_type=password', {
+          email,
+          password,
+        })
+        const data = await result.json()
+        if (result.ok && typeof data?.access_token === 'string' && data.access_token)
+          freshToken = data.access_token
+        if (
+          result.ok &&
+          freshToken &&
+          typeof data?.refresh_token === 'string' &&
+          data.refresh_token &&
+          data.user?.email === email &&
+          data.user.email_confirmed_at
+        ) {
+          session = { access_token: freshToken, refresh_token: data.refresh_token }
+          outcome = 'success'
+        } else {
+          outcome = classify(action, result.status, data?.error_code)
+          if (result.ok || result.status >= 500) incident('auth_indeterminate')
+        }
       }
     } catch {
       incident('auth_indeterminate')
@@ -161,6 +200,7 @@ export function localAttempts(settings: LocalSettings) {
     } catch {
       /* unknown commit, never repeat */
     }
+    if (committed && signup) settings.rememberSignup?.(signup)
     if (committed && session) return { state: 'authenticated', session }
     if (freshToken) await discard(freshToken)
     if (!committed) {

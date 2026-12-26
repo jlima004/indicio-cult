@@ -1,6 +1,11 @@
 import { expect, test } from '@playwright/test'
 test('demonstração fechada por padrão', async ({ request }) => {
-  for (const path of ['/entrar', '/criar-conta?_rsc=test', '/entrar/sessao']) {
+  for (const path of [
+    '/auth/callback?code=invalid',
+    '/entrar',
+    '/criar-conta?_rsc=test',
+    '/entrar/sessao',
+  ]) {
     const response = await request.fetch(path, {
       method: path.endsWith('sessao') ? 'POST' : 'GET',
       headers: { cookie: 'sb-127-auth-token=previous' },
