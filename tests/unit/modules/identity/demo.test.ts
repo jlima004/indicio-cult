@@ -131,3 +131,20 @@ it('encerra somente a sessão atual e devolve a exclusão do cookie', async () =
   expect(mocks.attempt).not.toHaveBeenCalled()
   expect(mocks.completeProfile).not.toHaveBeenCalled()
 })
+
+it('mantém intenção privada sem substituição por outra aba', async () => {
+  mocks.attempt.mockResolvedValue({ state: 'requested' })
+  const signup = { ...credentials, action: 'signup' }
+  const response = await post(signup)
+  const cookie = response.headers.get('set-cookie')
+  expect(cookie?.includes('HttpOnly')).toBe(true)
+  expect(cookie?.includes('SameSite=lax')).toBe(true)
+  expect(await response.json()).toEqual({ state: 'requested' })
+  const previous = { cookie: cookie!.split(';')[0] }
+  const next = await post({ ...signup, email: 'b@example.invalid' }, previous)
+  expect(await next.json()).toEqual({ state: 'requested' })
+  expect(next.headers.has('set-cookie')).toBe(false)
+  expect(mocks.attempt).toHaveBeenCalledTimes(1)
+  const reset = await post({ action: 'restart' }, previous)
+  expect(reset.headers.get('set-cookie')).toContain('Max-Age=0')
+})

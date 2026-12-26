@@ -386,3 +386,17 @@ it.each(['/entrar', '/criar-conta?_rsc=test', '/entrar/sessao'])(
     expect(createServerClient).not.toHaveBeenCalled()
   },
 )
+
+it('fecha callback antes do SDK e preserva privacidade durante manutenção', async () => {
+  vi.clearAllMocks()
+  for (const maintenance of [false, true]) {
+    mocks.env.MAINTENANCE_MODE = maintenance
+    const result = await proxy(request('/auth/callback?code=invalid'))
+    expect(result.status).toBe(maintenance ? 503 : 404)
+    expect(result.headers.get('cache-control')).toContain('no-store')
+    expect(result.headers.get('referrer-policy')).toBe('no-referrer')
+    expect(result.headers.get('x-robots-tag')).toContain('noindex')
+  }
+  mocks.env.MAINTENANCE_MODE = false
+  expect(createServerClient).not.toHaveBeenCalled()
+})

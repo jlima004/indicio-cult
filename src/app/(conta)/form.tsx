@@ -42,6 +42,10 @@ export function AccountForm({ initial, terms }: { initial: Screen; terms?: Terms
   const complete = screen === 'complete'
   const active = screen === 'active'
   useEffect(() => {
+    if (location.pathname === '/entrar' && location.href.includes('#')) {
+      history.replaceState(history.state, '', '/entrar')
+    }
+    document.getElementById('retorno')?.focus()
     function clear() {
       form.current?.reset()
     }
@@ -60,6 +64,39 @@ export function AccountForm({ initial, terms }: { initial: Screen; terms?: Terms
     setField(target)
     requestAnimationFrame(() => document.getElementById(target)?.focus())
   }
+  function send(payload: object, serialize: boolean) {
+    const post = () =>
+      fetch('/entrar/sessao', {
+        method: 'POST',
+        redirect: 'error',
+        headers: { 'Content-Type': 'application/json', 'X-Identity': '1' },
+        body: JSON.stringify(payload),
+      })
+    // Serialize even the first two submissions, before the browser has any cookie.
+    return serialize ? navigator.locks.request('ic-signup', post) : post()
+  }
+  async function restart() {
+    if (lock.current) return
+    lock.current = true
+    setBusy(true)
+    try {
+      const response = await send({ action: 'restart' }, true)
+      if ((await response.json()).state === 'restart') {
+        location.replace('/criar-conta')
+        return
+      }
+    } catch {
+      // Keep the current form available.
+    }
+    fail(unavailable)
+    setBusy(false)
+    lock.current = false
+  }
+  const reset = (
+    <button type="button" disabled={busy} onClick={restart}>
+      Reiniciar cadastro
+    </button>
+  )
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (lock.current) return
@@ -96,12 +133,7 @@ export function AccountForm({ initial, terms }: { initial: Screen; terms?: Terms
         : { action: 'complete', displayName, accepted, version: terms?.version }
     if (credentials) (node.elements.namedItem('password') as HTMLInputElement).value = ''
     try {
-      const response = await fetch('/entrar/sessao', {
-        method: 'POST',
-        redirect: 'error',
-        headers: { 'Content-Type': 'application/json', 'X-Identity': '1' },
-        body: JSON.stringify(payload),
-      })
+      const response = await send(payload, signup)
       const { state } = await response.json()
       if (state === 'requested') {
         node.reset()
@@ -144,6 +176,12 @@ export function AccountForm({ initial, terms }: { initial: Screen; terms?: Terms
         {titles[screen]}
         <span className="text-accent">.</span>
       </h1>
+      {screen === 'login' && (
+        <p id="retorno" role="status" tabIndex={-1} className={s.lead}>
+          Abriu o link de confirmação? Tente entrar com sua senha. Se não conseguir, reinicie o
+          cadastro.
+        </p>
+      )}
       {active && <p className={s.lead}>Sua sessão está ativa.</p>}
       {signup && (
         <p className={s.lead}>
@@ -155,11 +193,16 @@ export function AccountForm({ initial, terms }: { initial: Screen; terms?: Terms
         <>
           <p role="status">Se for necessário confirmar seu e-mail, você receberá as instruções.</p>
           <p className={s.lead}>
-            Após confirmar, use a senha que escolheu para entrar e concluir seu cadastro.
+            Abra o link neste navegador e dispositivo em até cinco minutos. Se já havia um pedido
+            aberto, use o primeiro link ou reinicie o cadastro. Depois, entre com sua senha.
           </p>
           <a className={s.cta} href="/entrar">
             Ir para entrar <Arrow />
           </a>
+          <div className={s.links}>{reset}</div>
+          <p id="status" role="status" tabIndex={-1} className={s.error}>
+            {error}
+          </p>
         </>
       ) : (
         <form ref={form} noValidate onSubmit={submit} method="post" action="/entrar/sessao">
@@ -234,7 +277,7 @@ export function AccountForm({ initial, terms }: { initial: Screen; terms?: Terms
                   </>
                 ) : (
                   <>
-                    Ainda não tem uma conta? <a href="/criar-conta">Criar conta</a>
+                    Ainda não tem uma conta? <a href="/criar-conta">Criar conta</a> · {reset}
                   </>
                 )
               ) : (
