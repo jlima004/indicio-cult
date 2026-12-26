@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
 
@@ -92,21 +93,34 @@ async function localOnly(page: Page) {
         .catch(() => {})
   })
 }
-async function visit(page: Page, url: URL, positive: boolean) {
-  const responses: string[] = []
+// One local server and one Playwright worker. Measure a separate delta per navigation.
+function events() {
+  const path = process.env.IDENTITY_PKCE_EVENTS
+  if (!path) throw Error('Missing PKCE observer')
+  const data = readFileSync(path, 'utf8')
+  if (!/^ready\n(?:(?:exchange|200|logout|204|failed)\n)*$/.test(data))
+    throw Error('Invalid PKCE observation')
+  return data
+}
+const completed = 'exchange\n200\nlogout\n204\n'
+function onlyIntentDeletion(writes: string[]) {
+  return (
+    writes.length === 1 &&
+    /^ic-signup=;/i.test(writes[0]!) &&
+    /;\s*Max-Age=0(?:;|$)/i.test(writes[0]!) &&
+    /;\s*Path=\/(?:;|$)/i.test(writes[0]!) &&
+    !/[,\r\n]\s*[^;\s=]+=/i.test(writes[0]!)
+  )
+}
+async function visit(page: Page, url: URL, mode: 'confirm' | 'repeat' | 'reader' | 'consumed') {
+  const ownsIntent = (await page.context().cookies(app)).some((c) => c.name === intent)
+  expect(ownsIntent).toBe(mode === 'confirm' || mode === 'consumed')
+  const before = events()
+  const responses: import('@playwright/test').Response[] = []
   page.on('response', observe)
   function observe(r: import('@playwright/test').Response) {
     const u = new URL(r.url())
-    if (
-      u.origin === app &&
-      u.pathname === '/auth/callback' &&
-      r.status() === 303 &&
-      r.headers()['cache-control']?.includes('no-store') &&
-      r.headers()['referrer-policy'] === 'no-referrer' &&
-      r.headers()['x-robots-tag']?.includes('noindex') &&
-      !r.headers()['set-cookie']?.includes('sb-')
-    )
-      responses.push(u.search)
+    if (u.origin === app && u.pathname === '/auth/callback') responses.push(r)
   }
   try {
     await page.goto(url.href)
@@ -117,7 +131,17 @@ async function visit(page: Page, url: URL, positive: boolean) {
     page.off('response', observe)
   }
   expect(responses.length).toBe(1)
-  expect(/^\?code=[a-f0-9-]{36}$/.test(responses[0]!)).toBe(positive)
+  const redirect = responses[0]!
+  expect(redirect.status()).toBe(303)
+  expect(redirect.headers()['cache-control']).toContain('no-store')
+  expect(redirect.headers()['referrer-policy']).toBe('no-referrer')
+  expect(redirect.headers()['x-robots-tag']).toContain('noindex')
+  const writes = await redirect.headerValues('set-cookie')
+  expect(ownsIntent ? onlyIntentDeletion(writes) : writes.length === 0).toBe(true)
+  expect(/^\?code=[a-f0-9-]{36}$/.test(new URL(redirect.url()).search)).toBe(
+    mode === 'confirm' || mode === 'reader',
+  )
+  expect(events()).toBe(before + (mode === 'confirm' ? completed : ''))
   expect(
     (await page.context().cookies()).some((c) => c.name === intent || c.name.startsWith('sb-')),
   ).toBe(false)
@@ -126,8 +150,8 @@ async function visit(page: Page, url: URL, positive: boolean) {
 }
 async function confirm(page: Page, email: string) {
   const url = await link(email)
-  await visit(page, url, true)
-  await visit(page, url, false)
+  await visit(page, url, 'confirm')
+  await visit(page, url, 'repeat')
 }
 async function token(page: Page) {
   const cookies = (await page.context().cookies(app))
@@ -159,6 +183,7 @@ async function race(page: Page) {
       /^\?code=[a-f0-9-]{36}$/.test(url.search),
   ).toBe(true)
   const original = await token(page)
+  const before = events()
   const callback = async (method = 'GET', headers = {}) => {
     const result = await page.request
       .fetch(url.href, { method, headers, maxRedirects: 0 })
@@ -167,13 +192,22 @@ async function race(page: Page) {
       })
     expect(result.status()).toBe(method === 'GET' && !Object.keys(headers).length ? 303 : 404)
     expect(result.headers()['cache-control']).toContain('no-store')
-    expect(result.headers()['set-cookie']?.includes('sb-') ?? false).toBe(false)
+    const writes = result
+      .headersArray()
+      .filter((h) => h.name.toLowerCase() === 'set-cookie')
+      .map((h) => h.value)
+    expect(writes.length === 0 || (result.status() === 303 && onlyIntentDeletion(writes))).toBe(
+      true,
+    )
   }
   await callback('HEAD')
   await callback('GET', { purpose: 'prefetch' })
   expect((await page.context().cookies()).some((c) => c.name === intent)).toBe(true)
+  expect(events()).toBe(before)
   await Promise.all([callback(), callback()])
+  expect(events()).toBe(before + completed)
   await callback()
+  expect(events()).toBe(before + completed)
   expect((await page.context().cookies()).some((c) => c.name === intent)).toBe(false)
   expect((await token(page)) === original).toBe(true)
 }
@@ -439,8 +473,8 @@ test('T02 revisão, colagem e conclusões simultâneas', async ({ page, baseURL 
   try {
     await localOnly(reader)
     const url = await link(email)
-    await visit(reader, url, true)
-    await visit(page, url, false)
+    await visit(reader, url, 'reader')
+    await visit(page, url, 'consumed')
   } finally {
     await reader.close()
   }
