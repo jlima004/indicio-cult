@@ -38,7 +38,7 @@ function start() {
     expect(r.headers.get('set-cookie')?.includes('sb-') ?? false).toBe(false)
     expect(await r.text()).toBe('')
   }
-  return { visit, exchangeCodeForSession, signOut, email, subject }
+  return { cookie, visit, exchangeCodeForSession, signOut, email, subject }
 }
 afterEach(() => {
   vi.restoreAllMocks()
@@ -117,3 +117,16 @@ it.each(['other', 'recovery', 'cleanup', 'ok'])(
     expect(warn).toHaveBeenCalledTimes(mode === 'ok' ? 0 : 1)
   },
 )
+
+it('não escolhe nem substitui uma intenção entre cookies ambíguos', async () => {
+  const { cookie, visit, exchangeCodeForSession } = start()
+  const duplicate = cookie + '; ' + cookie
+  expect(
+    beginSignup(new Request(base, { headers: { cookie: duplicate } }), NextResponse.json({})),
+  ).toBeNull()
+  await visit(query, duplicate)
+  expect(exchangeCodeForSession).not.toHaveBeenCalled()
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  await visit()
+  expect(exchangeCodeForSession).toHaveBeenCalledTimes(1)
+})

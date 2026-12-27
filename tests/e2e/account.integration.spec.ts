@@ -1,3 +1,4 @@
+import { AuthClient } from '@supabase/supabase-js'
 import { readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
@@ -512,4 +513,51 @@ test('T02 revisão, colagem e conclusões simultâneas', async ({ page, baseURL 
   expect(names.includes(saved)).toBe(true)
   await complete(randomUUID())
   expect((await rpc(current, 'profile')) === saved).toBe(true)
+})
+
+test('T04 código de outro cadastro não usa o verificador atual', async ({ page, baseURL }) => {
+  expect(baseURL === app && process.env.NEXT_PUBLIC_SUPABASE_URL === api && !!anon).toBe(true)
+  // Independent local client, no previous exchange. The app has one signup left in its budget.
+  const previous = new AuthClient({
+    url: api + '/auth/v1',
+    headers: { apikey: anon! },
+    flowType: 'pkce',
+    persistSession: false,
+    autoRefreshToken: false,
+    detectSessionInUrl: false,
+    fetch: (url, init) => fetch(url, { ...init, redirect: 'error' }),
+  })
+  const email = randomUUID() + '@example.invalid'
+  const result = await previous.signUp({
+    email,
+    password: randomUUID(),
+    options: { emailRedirectTo: app + '/auth/callback' },
+  })
+  expect(!result.error && !result.data.session).toBe(true)
+  const verify = await fetch(await link(email), { redirect: 'manual' })
+  const old = new URL(verify.headers.get('location')!)
+  expect(
+    old.origin === app &&
+      !old.username &&
+      !old.password &&
+      old.pathname === '/auth/callback' &&
+      !old.hash &&
+      /^\?code=[a-f0-9-]{36}$/.test(old.search),
+  ).toBe(true)
+  await localOnly(page)
+  await navigate(page, '/criar-conta')
+  expect(await submit(page, randomUUID() + '@example.invalid', randomUUID())).toBe('requested')
+  expect((await page.context().cookies()).some((c) => c.name === intent)).toBe(true)
+  const before = events()
+  for (let i = 0; i < 2; i++) {
+    const response = await page.request.get(old.href, { maxRedirects: 0 }).catch(() => {
+      throw Error('Retorno indisponível')
+    })
+    expect(response.status()).toBe(303)
+    expect(response.headers().location === app + '/entrar#').toBe(true)
+    expect(events() === before + 'exchange\nfailed\n').toBe(true)
+    expect(
+      (await page.context().cookies()).some((c) => c.name === intent || c.name.startsWith('sb-')),
+    ).toBe(false)
+  }
 })

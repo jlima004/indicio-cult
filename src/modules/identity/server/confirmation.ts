@@ -2,48 +2,47 @@ import 'server-only'
 import { randomUUID } from 'node:crypto'
 import type { NextResponse } from 'next/server'
 import type { Signup } from './attempts'
+import { currentIntent, takeIntent, type Intent } from './return-intent'
 
 const name = 'ic-signup'
 const lifetime = 300
-type Intent = { started: number; signup?: Signup }
+type Confirmation = Intent<'confirmation', Signup>
 // Both route bundles share one local Node process. Restart or a different process fails closed.
-const scope = globalThis as typeof globalThis & { localSignups?: Map<string, Intent> }
-const pending = (scope.localSignups ??= new Map<string, Intent>())
+const scope = globalThis as typeof globalThis & { localSignups?: Map<string, Confirmation> }
+const pending = (scope.localSignups ??= new Map<string, Confirmation>())
 
 function handle(request: Request) {
   const values = (request.headers.get('cookie') ?? '')
     .split(';')
     .map((c) => c.trim())
     .filter((c) => c.startsWith(name + '='))
-  return values.length === 1 ? values[0]!.slice(name.length + 1) : ''
-}
-function current(id: string) {
-  const intent = pending.get(id)
-  if (!intent) return
-  const age = Date.now() - intent.started
-  if (age >= 0 && age < lifetime * 1000) return intent
-  pending.delete(id)
+  if (values.length > 1) return null
+  return values[0]?.slice(name.length + 1) ?? ''
 }
 export function beginSignup(request: Request, response: NextResponse) {
-  if (current(handle(request))) return null
+  const existing = handle(request)
+  if (existing === null || currentIntent(pending, existing, Date.now())) return null
   if (pending.size >= 256) throw Error('capacity')
   const id = randomUUID()
-  const intent: Intent = { started: Date.now() }
+  const intent: Confirmation = {
+    purpose: 'confirmation',
+    started: Date.now(),
+    ttl: lifetime * 1000,
+  }
   response.cookies.set(name, id, { httpOnly: true, sameSite: 'lax', path: '/', maxAge: lifetime })
   pending.set(id, intent)
   setTimeout(() => pending.delete(id), lifetime * 1000).unref()
   return (signup: Signup) => {
-    intent.signup = signup
+    intent.value ??= signup
   }
 }
 
 export function consumeSignup(request: Request, response: NextResponse) {
   const id = handle(request)
-  const intent = current(id)
-  // Take before any await, including on a malformed or inconclusive return.
-  pending.delete(id)
+  if (id === null) return
+  const signup = takeIntent(pending, id, 'confirmation', Date.now())
   if (id) response.cookies.set(name, '', { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 0 })
-  return intent?.signup
+  return signup
 }
 
 export async function exchangeSignup({ auth, email, subject }: Signup, code: string) {
