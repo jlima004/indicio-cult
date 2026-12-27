@@ -29,7 +29,8 @@ export function localDemo(headers: Pick<Headers, 'get'>, write = false) {
     password === secret ||
     !(/^[a-f0-9]{64}$/.test(password) && /^[a-f0-9]{64}$/.test(secret)) ||
     (write &&
-      (headers.get('origin') !== site ||
+      (passive(headers) ||
+        headers.get('origin') !== site ||
         headers.get('x-identity') !== '1' ||
         headers.get('content-type') !== 'application/json'))
   )
@@ -43,13 +44,14 @@ export function localDemo(headers: Pick<Headers, 'get'>, write = false) {
 
 export function callbackAllowed(request: Request) {
   const { headers } = request
+  return request.method === 'GET' && !!localDemo(headers) && !passive(headers)
+}
+function passive(headers: Pick<Headers, 'get'>) {
   return (
-    request.method === 'GET' &&
-    !!localDemo(headers) &&
-    !headers.has('next-router-prefetch') &&
-    !headers.has('next-router-segment-prefetch') &&
-    !headers.has('rsc') &&
-    !['purpose', 'sec-purpose', 'x-purpose', 'x-moz'].some((h) =>
+    ['next-router-prefetch', 'next-router-segment-prefetch', 'rsc'].some(
+      (h) => headers.get(h) !== null,
+    ) ||
+    ['purpose', 'sec-purpose', 'x-purpose', 'x-moz'].some((h) =>
       /prefetch|prerender/i.test(headers.get(h) ?? ''),
     )
   )

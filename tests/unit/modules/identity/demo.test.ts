@@ -148,3 +148,84 @@ it('mantém intenção privada sem substituição por outra aba', async () => {
   const reset = await post({ action: 'restart' }, previous)
   expect(reset.headers.get('set-cookie')).toContain('Max-Age=0')
 })
+
+it('recusa saída global sem sessão verificada, mesmo se o SDK devolver sucesso', async () => {
+  const signOut = vi.fn().mockResolvedValue({ error: null })
+  mocks.createRouteClient.mockResolvedValue({
+    client: { auth: { signOut, getClaims: async () => ({ data: null }) } },
+    finish: sessionResponse().finish,
+  })
+  const response = await post({ action: 'logoutAll', confirmed: true, proof: 'a'.repeat(64) })
+  expect(response.status).toBe(403)
+  expect(signOut).not.toHaveBeenCalled()
+})
+it('bloqueia prefetch, escopo injetado e confirmação ausente', async () => {
+  expect((await post({ action: 'logout' }, { purpose: 'prefetch' })).ok).toBe(false)
+  for (const body of [
+    { action: 'logout', scope: 'global' },
+    { action: 'logoutAll' },
+    { action: 'logoutAll', confirmed: true },
+    { action: 'prepareLogout', target: 'other' },
+  ])
+    expect((await post(body)).status).toBe(400)
+  expect(mocks.createRouteClient).not.toHaveBeenCalled()
+})
+
+it('pausa bloqueia a entrada e mantém a saída local inclusive com falha do Auth', async () => {
+  vi.stubEnv('IDENTITY_LOCAL_PAUSE', '1')
+  expect(await (await post(credentials)).json()).toEqual({ state: 'pause' })
+  const signOut = vi.fn().mockRejectedValue(Error())
+  mocks.createRouteClient.mockResolvedValue({
+    client: { auth: { signOut } },
+    finish: sessionResponse().finish,
+  })
+  const r = await post(
+    { action: 'logout' },
+    { cookie: 'sb-127-auth-token.0=a; sb-127-auth-token.1=b' },
+  )
+  expect(await r.json()).toEqual({ state: 'signedOut' })
+  expect(r.headers.getSetCookie().filter((c) => c.includes('Max-Age=0'))).toHaveLength(2)
+  expect(signOut).toHaveBeenCalledExactlyOnceWith({ scope: 'local' })
+  expect(mocks.attempt).not.toHaveBeenCalled()
+  vi.stubEnv('IDENTITY_LOCAL_PAUSE', undefined)
+})
+
+it('não aceita sucesso benigno sem transporte, como revogação', async () => {
+  const subject = randomUUID(),
+    sessionId = randomUUID()
+  const now = Date.now()
+  const claims = {
+    sub: subject,
+    session_id: sessionId,
+    exp: Math.floor(now / 1000) + 600,
+    role: 'authenticated',
+    is_anonymous: false,
+  }
+  const projection = { subject, sessionId, createdAtMs: now - 1000, expiresAtMs: now + 300000 }
+  const signOut = vi.fn().mockResolvedValue({ error: null })
+  const rpc = vi.fn().mockResolvedValue({ data: projection })
+  const getClaims = vi.fn().mockResolvedValue({ data: { claims } })
+  mocks.createRouteClient.mockImplementation(async () => ({
+    client: { auth: { getClaims, signOut }, rpc },
+    finish: sessionResponse().finish,
+  }))
+  const { proof } = await (await post({ action: 'prepareLogout' })).json()
+  expect(!!proof).toBe(true)
+  const data = { action: 'logoutAll', confirmed: true, proof }
+  expect(signOut).not.toHaveBeenCalled()
+  for (const cookie of [
+    'sb-127-auth-token=a; sb-127-auth-token=b',
+    'sb-127-auth-token=a; sb-127-auth-token.0=b',
+    'sb-127-auth-token.1=a',
+  ])
+    expect((await post(data, { cookie })).status).toBe(403)
+  rpc.mockResolvedValueOnce({ data: null })
+  expect((await post(data)).status).toBe(403)
+  getClaims.mockRejectedValueOnce(Error())
+  expect((await post(data)).status).toBe(503)
+  expect(signOut).not.toHaveBeenCalled()
+  const r = await post(data)
+  expect(await r.json()).toEqual({ state: 'pending' })
+  expect(signOut).toHaveBeenCalledExactlyOnceWith({ scope: 'global' })
+  expect(r.headers.get('cache-control')).toContain('no-store')
+})

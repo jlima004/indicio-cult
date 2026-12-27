@@ -15,3 +15,16 @@ test('demonstração fechada por padrão', async ({ request }) => {
     expect(response.headers()['cache-control']).toContain('no-store')
   }
 })
+
+test('comandos de saída indisponíveis mesmo com origem local', async ({ request, baseURL }) => {
+  for (const action of ['logout', 'prepareLogout', 'logoutAll']) {
+    const r = await request.post('/entrar/sessao', {
+      headers: { origin: baseURL!, 'x-identity': '1' },
+      data:
+        action === 'logoutAll' ? { action, confirmed: true, proof: 'a'.repeat(64) } : { action },
+    })
+    expect(r.status()).toBe(404)
+    expect(r.headers()['cache-control']).toContain('no-store')
+    expect(r.headers()['set-cookie']).toBeUndefined()
+  }
+})

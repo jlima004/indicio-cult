@@ -7,6 +7,7 @@ import { beginSignup, consumeSignup } from '@/modules/identity/server/confirmati
 import { localDemo } from '@/modules/identity/server/demo'
 import { localAttempts } from '@/modules/identity/server/attempts'
 import { completeProfile, mySituation } from '@/modules/identity/server/profile'
+import { signOut, signOutCommands } from '@/modules/identity/server/signout'
 
 const command = z.union([
   z.strictObject({
@@ -20,7 +21,7 @@ const command = z.union([
     version: z.string().min(1),
     accepted: z.literal(true),
   }),
-  z.strictObject({ action: z.literal('logout') }),
+  signOutCommands,
   z.strictObject({ action: z.literal('restart') }),
 ])
 function reply(state: string, status = 200) {
@@ -48,15 +49,12 @@ export async function POST(request: Request) {
       if (outcome === 'created') track('sign_up', {})
       return reply(outcome && (await mySituation())?.eligible ? 'home' : 'unavailable')
     }
-    if (input.action === 'logout') {
-      const { client, finish } = await createRouteClient()
-      try {
-        const { error } = await client.auth.signOut({ scope: 'local' })
-        return finish(reply(error ? 'unavailable' : 'signedOut'))
-      } catch {
-        return finish(reply('unavailable'))
-      }
-    }
+    if (
+      input.action === 'logout' ||
+      input.action === 'prepareLogout' ||
+      input.action === 'logoutAll'
+    )
+      return await signOut(request, input, settings.hmacKey)
     if (input.action === 'signup' && Array.from(input.password).length < 8) return reply('short')
     if (process.env.IDENTITY_LOCAL_PAUSE === '1') return reply('pause')
     const requested = reply('requested')

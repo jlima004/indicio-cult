@@ -16,18 +16,22 @@ export async function createClient() {
 }
 
 // Handlers que gravam sessão devem devolver finish(resposta) após a operação.
-export async function createRouteClient() {
+export async function createRouteClient(transport?: typeof fetch) {
   const { setAll, finish } = sessionResponse()
-  return { client: await requestClient(setAll), finish }
+  return { client: await requestClient(setAll, transport), finish }
 }
 
-async function requestClient(setAll: SetAllCookies): Promise<SupabaseClient<Database>> {
+async function requestClient(
+  setAll: SetAllCookies,
+  transport?: typeof fetch,
+): Promise<SupabaseClient<Database>> {
   const cookieStore = await cookies()
 
   return createServerClient<Database>(
     publicEnv.NEXT_PUBLIC_SUPABASE_URL,
     publicEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     {
+      global: transport ? { fetch: transport } : undefined,
       cookies: {
         getAll() {
           return cookieStore.getAll()
