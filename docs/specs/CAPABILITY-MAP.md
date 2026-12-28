@@ -10,6 +10,8 @@ Este mapa decompõe o MVP em módulos independentemente testáveis. Cada módulo
 
 **Revisão de 20/12/2026 — [ADR-006](../decisions/ADR-006-identity-autenticacao-e-conta.md).** D40–D46 passam a reger a sequência após merge autorizado. Apenas a construção isolada de RF-07 pode anteceder catalog. EMAIL-01-B fornece o contrato de templates. As demais dependências de `identity` neste mapa continuam exigindo o marco de conta. Não antecipar consumidores comerciais ou a ativação do Auth.
 
+**CATALOG-01-A · D228–D236.** Após o merge autorizado do [ADR-007](../decisions/ADR-007-catalogo-de-portfolio.md), o módulo [catalog](SPEC-catalog.md) admite a demonstração local CATALOG-P antes de NUV-24. Toda dependência de outro módulo em `catalog` exige CATALOG-F, o marco comercial. Nenhum dos dois aceites é concedido por essa decisão.
+
 ## Módulos
 
 | Id                    | Responsabilidade                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Depende de                                     | PRD                                  |
@@ -18,7 +20,7 @@ Este mapa decompõe o MVP em módulos independentemente testáveis. Cada módulo
 | `nuvemshop`           | Cliente tipado da API Nuvemshop (token só no servidor, escopos mínimos), recepção de webhooks com verificação HMAC, idempotência, despacho por evento e alerta de falha; sem UI                                                                                                                                                                                                                                                                                                                            | `foundation`                                   | §16, ADR-001 §2                      |
 | `email`               | Envio transacional com templates da marca (provedor, remetente, layout base); sem UI                                                                                                                                                                                                                                                                                                                                                                                                                       | `foundation`                                   | §16, Apêndice B                      |
 | `consent`             | Banner de cookies (aceitar / recusar / configurar) e registro de consentimentos                                                                                                                                                                                                                                                                                                                                                                                                                            | `foundation`                                   | RF-14, §14 LGPD                      |
-| `catalog`             | Catálogo `/pecas` com filtros na URL, PDP `/pecas/[slug]` (galeria, variantes, texto da obra, guia de tamanhos, dados estruturados), busca `/busca`, cache ISR por tags e revalidação via `product/updated`                                                                                                                                                                                                                                                                                                | `nuvemshop`                                    | RF-01, RF-02, RF-06, RF-15, §9.3–9.5 |
+| `catalog`             | Catálogo `/pecas` com filtros na URL, PDP `/pecas/[slug]` (galeria, variantes, texto da obra, guia de tamanhos, dados estruturados), busca `/busca`, cache ISR por tags e revalidação via `product/updated`                                                                                                                                                                                                                                                                                                | `foundation` para P, NUV-24 para F             | RF-01, RF-02, RF-06, RF-15, §9.3–9.5 |
 | `identity`            | [RF-07](SPEC-identity.md) com e-mail/senha e Google, `/entrar`, `/criar-conta`, `/recuperar-senha`, `/redefinir-senha`, `/auth/callback`, sessão, RLS e perfil mínimo. Marco consumidor com `/conta` (painel), `/conta/dados`, `/conta/enderecos`, `/conta/favoritos`, `/conta/comunicacoes` e `/conta/excluir`.                                                                                                                                                                                           | `foundation`, EMAIL-01-B e depois `catalog`    | RF-07, RF-08, §10                    |
 | `shipping`            | Proxy `GET /v1/stores/shipping_simulation` da Reserva Ink com rate limit e tratamento dos casos (sem cobertura, prazo sob consulta, sem cotação, `502` com backoff); componente de simulação por CEP na PDP e no carrinho                                                                                                                                                                                                                                                                                  | `catalog`                                      | RF-03, §9.4 item 6                   |
 | `cart`                | Store Zustand persistida, mini-carrinho, `/carrinho`, merge ao autenticar, revalidação de itens contra a Nuvemshop, handoff ao checkout hospedado com `begin_checkout`, `/pedido/obrigado`                                                                                                                                                                                                                                                                                                                 | `catalog`, `identity`, `shipping`, `nuvemshop` | RF-04, RF-05, RF-16, §9.7–9.8        |
@@ -36,7 +38,8 @@ flowchart TD
   foundation --> nuvemshop
   foundation --> email
   foundation --> consent
-  nuvemshop --> catalog
+  foundation --> catalogP["catalog · CATALOG-P local"]
+  nuvemshop -->|NUV-24| catalog["catalog · CATALOG-F comercial"]
   foundation --> auth["identity · RF-07 isolado"]
   email -->|templates de B| auth
   auth --> portfolio["C06-P · demonstração"]
@@ -71,7 +74,8 @@ Sem ciclos. Contratos entre módulos ficam no spec do **provedor** (ex.: a inter
 1. foundation
 2. nuvemshop, email, consent            (paralelizáveis)
    Após EMAIL-01-B, RF-07 pode avançar em paralelo à sequência comercial.
-3. catalog após NUV-24
+   CATALOG-P pode avançar isoladamente após foundation, ADR-007 e autorização própria.
+3. catalog comercial (CATALOG-F) após NUV-24
 4. identity (conta após C06-F e catalog), shipping
 5. admin, cart, orders                  (paralelizáveis)
 6. content
@@ -104,12 +108,14 @@ O [contrato de RF-07](SPEC-identity.md#portfólio-e-aceite-de-rf-07) permite con
 
 **C06-A · D208–D215.** O [aceite de portfólio](SPEC-identity.md#marcos-de-consolidação) C06-P registra apenas a demonstração local. C06-F exige o contrato local integral. O marco consumidor de identity exige C06-F, catalog após NUV-24 e autorização própria. C06-P não libera consumidores, pilotos, abertura pública ou NUV-25.
 
+A [demonstração CATALOG-P](SPEC-catalog.md#isolamento) dispensa loja, app, token e serviços externos. Fica fechada por padrão e não libera consumidores, pilotos ou vendas.
+
 Os pilotos Google e SMTP EMAIL-01-D2 exigem C06-F, H-I06, autorizações independentes e os [controles do plano](../../tasks/identity/plan.md). Atestar a configuração sem segredos antes do primeiro piloto Google. O aceite operacional exige o fluxo real. A ativação de confirmação e recuperação depende do resultado de D2.
 
-| Módulo                                   | Requisito antes de implementar, salvo o marco indicado                                             |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `foundation`                             | Projeto Supabase ✔, VPS com Coolify/Traefik ✔, repositório remoto ✔; domínio/DNS no Coolify em T15 |
-| `nuvemshop`, `catalog`, `cart`, `orders` | Loja Nuvemshop com app de desenvolvedor e token                                                    |
-| `shipping`, `fulfillment-monitor`        | Conta Reserva Ink com credencial de API e app instalado na Nuvemshop                               |
-| `email`, `exchanges`, `newsletter`       | Provedor de e-mail transacional e domínio de envio autenticado (SPF/DKIM)                          |
-| `identity`                               | Credenciais OAuth Google configuradas no Supabase antes do primeiro piloto Google                  |
+| Módulo                                             | Requisito antes de implementar, salvo o marco indicado                                             |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `foundation`                                       | Projeto Supabase ✔, VPS com Coolify/Traefik ✔, repositório remoto ✔; domínio/DNS no Coolify em T15 |
+| `nuvemshop`, `catalog` comercial, `cart`, `orders` | Loja Nuvemshop com app de desenvolvedor e token                                                    |
+| `shipping`, `fulfillment-monitor`                  | Conta Reserva Ink com credencial de API e app instalado na Nuvemshop                               |
+| `email`, `exchanges`, `newsletter`                 | Provedor de e-mail transacional e domínio de envio autenticado (SPF/DKIM)                          |
+| `identity`                                         | Credenciais OAuth Google configuradas no Supabase antes do primeiro piloto Google                  |
