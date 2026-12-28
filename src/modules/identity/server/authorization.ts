@@ -40,10 +40,16 @@ type Resource<T> = {
 
 type SessionDecision =
   | { status: 'denied' | 'unavailable' }
-  | { status: 'eligible'; subject: string; expiresAtMs: number; revalidate: () => Promise<boolean> }
+  | {
+      status: 'eligible'
+      sessionId: string
+      subject: string
+      expiresAtMs: number
+      revalidate: () => Promise<boolean>
+    }
 
-export async function verifiedRequest() {
-  const client = await createClient()
+export async function verifiedRequest(routeClient?: Awaited<ReturnType<typeof createClient>>) {
+  const client = routeClient ?? (await createClient())
   const { data, error } = await client.auth.getClaims()
   if (error) return null
   if (!data) return null
@@ -52,8 +58,11 @@ export async function verifiedRequest() {
   return { client, claims: parsed.data }
 }
 
-async function checkSession(read?: ReadSession): Promise<SessionDecision> {
-  const request = await verifiedRequest()
+async function checkSession(
+  read?: ReadSession,
+  clientForRoute?: Awaited<ReturnType<typeof createClient>>,
+): Promise<SessionDecision> {
+  const request = await verifiedRequest(clientForRoute)
   if (!request) return { status: 'denied' }
   const { sub, session_id, exp } = request.claims
   const { client } = request
@@ -96,7 +105,7 @@ async function checkSession(read?: ReadSession): Promise<SessionDecision> {
       Date.now() < (latest.expiresAtMs ?? Infinity)
     )
   }
-  return { status: 'eligible', subject: sub, expiresAtMs, revalidate }
+  return { status: 'eligible', sessionId: session_id, subject: sub, expiresAtMs, revalidate }
 }
 
 // Em RSC, chamar sob Suspense, fora de use cache. Retornar apenas a projeção pública.
@@ -113,4 +122,9 @@ export async function withCustomerResource<T>(resource: Resource<T>, read?: Read
   } catch {
     return refused
   }
+}
+
+export async function eligibleSession(client: Awaited<ReturnType<typeof createClient>>) {
+  const session = await checkSession(undefined, client)
+  return session.status === 'eligible' ? session : null
 }

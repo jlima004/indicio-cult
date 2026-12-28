@@ -201,3 +201,22 @@
     background: url('/images/system/conta.webp') center/cover no-repeat;
   }
 }
+.panel .everywhere {
+  display: flex;
+  text-align: left;
+}
+.confirm {
+  margin: auto;
+  width: min(28rem, 100% - 2rem);
+  padding: clamp(1.5rem, 5vw, 2.5rem);
+  color: var(--color-fg);
+  background: var(--color-card);
+}
+.confirm::backdrop {
+  background: var(--color-fg);
+  opacity: 0.4;
+}
+.confirm h2 {
+  font: 500 2rem/2.125rem var(--font-cormorant);
+  margin-bottom: 1rem;
+}

@@ -37,6 +37,11 @@ export function AccountForm({ initial, terms }: { initial: Screen; terms?: Terms
   const [field, setField] = useState('')
   const lock = useRef(false)
   const form = useRef<HTMLFormElement>(null)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const opener = useRef<HTMLButtonElement>(null)
+  const proof = useRef('')
+  const tabs = useRef<BroadcastChannel | null>(null)
+  const [notice, setNotice] = useState('')
   const signup = screen === 'signup'
   const credentials = signup || screen === 'login'
   const complete = screen === 'complete'
@@ -47,14 +52,26 @@ export function AccountForm({ initial, terms }: { initial: Screen; terms?: Terms
     }
     document.getElementById('retorno')?.focus()
     function clear() {
+      proof.current = ''
+      if (dialog.current?.open) dialog.current.close()
       form.current?.reset()
     }
     function restore(e: PageTransitionEvent) {
       if (e.persisted) location.reload()
     }
+    const channel =
+      typeof BroadcastChannel === 'function' ? new BroadcastChannel('ic-signout') : null
+    tabs.current = channel
+    if (channel)
+      channel.onmessage = () => {
+        clear()
+        location.replace('/entrar')
+      }
     window.addEventListener('pagehide', clear)
     window.addEventListener('pageshow', restore)
     return () => {
+      tabs.current = null
+      channel?.close()
       window.removeEventListener('pagehide', clear)
       window.removeEventListener('pageshow', restore)
     }
@@ -74,6 +91,67 @@ export function AccountForm({ initial, terms }: { initial: Screen; terms?: Terms
       })
     // Serialize even the first two submissions, before the browser has any cookie.
     return serialize ? navigator.locks.request('ic-signup', post) : post()
+  }
+  async function exit(mode: 'prepareLogout' | 'logoutAll' | 'logout') {
+    if (lock.current) return
+    const global = mode === 'logoutAll'
+    if (global && (!dialog.current?.open || !proof.current)) return
+    const payload = global
+      ? { action: mode, confirmed: true, proof: proof.current }
+      : { action: mode }
+    proof.current = ''
+    if (dialog.current?.open) dialog.current.close()
+    lock.current = true
+    setBusy(true)
+    setError('')
+    setNotice('')
+    if (mode !== 'prepareLogout') form.current?.reset()
+    try {
+      const response = await send(payload, false)
+      const result = await response.json()
+      if (!response.ok) {
+        setScreen('unknown')
+        fail(
+          result.state === 'denied'
+            ? 'Não foi possível validar a sessão. A saída não foi solicitada.'
+            : unavailable,
+        )
+        return
+      }
+      if (mode === 'prepareLogout') {
+        if (result.state !== 'confirm' || !result.proof) throw Error()
+        proof.current = result.proof
+        dialog.current?.showModal()
+        return
+      }
+      const confirmed = result.state === (global ? 'allRevoked' : 'revoked')
+      if (!confirmed && result.state !== (global ? 'pending' : 'signedOut')) throw Error()
+      if (/(?:^|;\s*)sb-127-auth-token(?:\.\d+)?=/.test(document.cookie)) throw Error()
+      history.replaceState(history.state, '', '/entrar')
+      setScreen('login')
+      setNotice(
+        confirmed
+          ? global
+            ? 'Você saiu de todos os dispositivos.'
+            : 'Você saiu desta sessão.'
+          : 'A sessão foi removida apenas deste navegador. Não foi possível confirmar a saída ' +
+              (global ? 'de todos os dispositivos.' : 'no servidor.'),
+      )
+      tabs.current?.postMessage('clear')
+      requestAnimationFrame(() => document.getElementById('retorno')?.focus())
+    } catch {
+      setScreen('unknown')
+      fail(
+        global
+          ? 'Não foi possível confirmar a saída de todos os dispositivos.'
+          : mode === 'logout'
+            ? 'Não foi possível continuar. A saída desta sessão não foi confirmada.'
+            : unavailable,
+      )
+    } finally {
+      lock.current = false
+      setBusy(false)
+    }
   }
   async function restart() {
     if (lock.current) return
@@ -102,35 +180,32 @@ export function AccountForm({ initial, terms }: { initial: Screen; terms?: Terms
     if (lock.current) return
     const node = event.currentTarget
     const data = new FormData(node)
-    const logout = active || (event.nativeEvent as SubmitEvent).submitter?.id === 'logout'
+    if ((event.nativeEvent as SubmitEvent).submitter?.id === 'logout') return exit('logout')
+    if (!credentials && !complete) return
     const email = String(data.get('email') ?? '')
     const password = String(data.get('password') ?? '')
     const displayName = String(data.get('displayName') ?? '')
     const accepted = data.has('accepted')
-    if (!logout) {
-      if (credentials && !/^[a-z0-9._+-]{1,64}@example\.invalid$/i.test(email.trim()))
-        return fail('Use um e-mail de teste em @example.invalid.', 'email')
-      if (signup && Array.from(password).length < 8) return fail(short, 'password')
-      if (credentials && !password) return fail('Informe sua senha.', 'password')
-      if (
-        complete &&
-        (/\p{Cc}/u.test(displayName) ||
-          !displayName.trim() ||
-          Array.from(displayName.trim()).length > 100)
-      )
-        return fail('Informe de 1 a 100 caracteres.', 'displayName')
-      if (complete && !accepted) return fail('Confirme o aceite para continuar.', 'accepted')
-    }
+    if (credentials && !/^[a-z0-9._+-]{1,64}@example\.invalid$/i.test(email.trim()))
+      return fail('Use um e-mail de teste em @example.invalid.', 'email')
+    if (signup && Array.from(password).length < 8) return fail(short, 'password')
+    if (credentials && !password) return fail('Informe sua senha.', 'password')
+    if (
+      complete &&
+      (/\p{Cc}/u.test(displayName) ||
+        !displayName.trim() ||
+        Array.from(displayName.trim()).length > 100)
+    )
+      return fail('Informe de 1 a 100 caracteres.', 'displayName')
+    if (complete && !accepted) return fail('Confirme o aceite para continuar.', 'accepted')
     lock.current = true
     setBusy(true)
     setError('')
     setField('')
     setVisible(false)
-    const payload = logout
-      ? { action: 'logout' }
-      : credentials
-        ? { action: screen, email, password }
-        : { action: 'complete', displayName, accepted, version: terms?.version }
+    const payload = credentials
+      ? { action: screen, email, password }
+      : { action: 'complete', displayName, accepted, version: terms?.version }
     if (credentials) (node.elements.namedItem('password') as HTMLInputElement).value = ''
     try {
       const response = await send(payload, signup)
@@ -147,11 +222,9 @@ export function AccountForm({ initial, terms }: { initial: Screen; terms?: Terms
         location.replace('#revisao')
         location.reload()
         return
-      } else if (state === 'continue' || state === 'signedOut' || state === 'home') {
+      } else if (state === 'continue' || state === 'home') {
         node.reset()
-        location.replace(
-          state === 'home' ? '/' : state === 'signedOut' ? '/entrar' : '/criar-conta',
-        )
+        location.replace(state === 'home' ? '/' : '/criar-conta')
         return
       } else fail(unavailable)
     } catch {
@@ -178,8 +251,8 @@ export function AccountForm({ initial, terms }: { initial: Screen; terms?: Terms
       </h1>
       {screen === 'login' && (
         <p id="retorno" role="status" tabIndex={-1} className={s.lead}>
-          Abriu o link de confirmação? Tente entrar com sua senha. Se não conseguir, reinicie o
-          cadastro.
+          {notice ||
+            'Abriu o link de confirmação? Tente entrar com sua senha. Se não conseguir, reinicie o cadastro.'}
         </p>
       )}
       {active && <p className={s.lead}>Sua sessão está ativa.</p>}
@@ -281,13 +354,52 @@ export function AccountForm({ initial, terms }: { initial: Screen; terms?: Terms
                   </>
                 )
               ) : (
-                <button id="logout" type="submit">
-                  Sair desta sessão
-                </button>
+                <>
+                  <button id="logout" type="submit">
+                    Sair desta sessão
+                  </button>
+                  {active && (
+                    <button
+                      className={s.everywhere}
+                      ref={opener}
+                      type="button"
+                      aria-haspopup="dialog"
+                      onClick={() => exit('prepareLogout')}
+                    >
+                      Sair de todos os dispositivos
+                    </button>
+                  )}
+                </>
               )}
             </div>
           </fieldset>
         </form>
+      )}
+      {active && (
+        <dialog
+          ref={dialog}
+          className={s.confirm}
+          aria-labelledby="question"
+          aria-describedby="consequence"
+          onClose={() => {
+            proof.current = ''
+            opener.current?.focus()
+          }}
+        >
+          <h2 id="question">Sair de todos os dispositivos?</h2>
+          <p className={s.lead} id="consequence">
+            Você precisará entrar novamente neste e nos outros dispositivos em que sua conta estiver
+            conectada.
+          </p>
+          <div className={s.links}>
+            <button type="button" onClick={() => dialog.current?.close()}>
+              Cancelar
+            </button>
+            <button className={s.everywhere} type="button" onClick={() => exit('logoutAll')}>
+              Sair de todos os dispositivos
+            </button>
+          </div>
+        </dialog>
       )}
     </>
   )
