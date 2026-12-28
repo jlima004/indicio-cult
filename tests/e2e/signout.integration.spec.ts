@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page, type Request } from '@playwright/test'
 import type { Session } from '@supabase/supabase-js'
 
 const site = 'http://127.0.0.1:3000'
@@ -152,6 +152,10 @@ test('S04 S05 S10 teclado e confirmação obsoleta', async ({ page, context }) =
   const trigger = page.getByRole('button', { name: everywhere, exact: true }).first()
   await page.locator('#title').focus()
   await page.keyboard.press('Enter')
+  let submissions = 0
+  page.on('request', (r) => {
+    if (r.url() === endpoint && r.method() === 'POST') submissions++
+  })
   const shots = process.env.IDENTITY_SCREENSHOTS
   for (const width of [320, 390, 720, 1440]) {
     await page.setViewportSize({ width, height: width < 720 ? 814 : 960 })
@@ -162,12 +166,15 @@ test('S04 S05 S10 teclado e confirmação obsoleta', async ({ page, context }) =
     if (shots) await page.screenshot({ path: shots + '/confirm-' + width + '.png' })
     await page.keyboard.press('Tab')
     await expect(page.getByRole('dialog').getByText(everywhere, { exact: true })).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(page.getByText('Cancelar')).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(trigger).toBeFocused()
     await open(page)
     await page.keyboard.press('Enter')
     await expect(trigger).toBeFocused()
   }
+  expect(submissions).toBe(8) // Apenas as duas preparações por largura.
   for (const method of ['GET', 'HEAD'])
     expect((await context.request.fetch(endpoint, { method })).ok()).toBe(false)
   for (const [data, extra] of [
@@ -191,8 +198,11 @@ test('S04 S05 S10 teclado e confirmação obsoleta', async ({ page, context }) =
     await install(context, replacement)
     await button.press('Enter')
     await expect(page.locator('#status')).toBeFocused()
-    await expect(page.locator('#status')).toContainText('A saída não foi solicitada')
+    await expect(page.locator('#status')).toHaveText(
+      'Não foi possível validar esta sessão. A saída não foi solicitada. Selecione Retomar para verificar novamente.',
+    )
     if (shots) await page.screenshot({ path: shots + '/stale-' + width + '.png' })
+    await resume(page, 'Minha conta')
     await access(replacement, true)
     await access(original, true)
   }
@@ -225,4 +235,47 @@ test('S08 offline e perda da resposta após aceitação', async ({ page, context
   await after(s, false)
   await access(await a(), true)
   expect(accepted).toBe(1)
+})
+
+async function resume(page: Page, title: string) {
+  const documents: string[] = []
+  let writes = 0
+  function record(r: Request) {
+    if (r.isNavigationRequest()) documents.push(r.url())
+    if (r.method() === 'POST') writes++
+  }
+  page.on('request', record)
+  await page.getByRole('link', { name: 'Retomar' }).click()
+  await expect(page.locator('#title')).toHaveText(title + '.')
+  await page.waitForLoadState('networkidle')
+  page.off('request', record)
+  expect(documents[0]).toBe(site + '/entrar')
+  const completing = title === 'Concluir cadastro'
+  expect(page.url()).toBe(site + (completing ? '/criar-conta' : '/entrar'))
+  expect(documents.length).toBeLessThanOrEqual(completing ? 2 : 1)
+  expect(writes).toBe(0)
+}
+
+test('Retomar reavalia incerteza, ausência e cadastro incompleto', async ({ page, context }) => {
+  const active = await a()
+  const incomplete = await (await account())()
+  for (const state of ['Minha sessão', 'Entrar', 'Concluir cadastro']) {
+    await install(context, active)
+    await page.goto(site + '/entrar')
+    const confirm = await open(page)
+    await context.clearCookies()
+    await confirm.click()
+    await expect(page.locator('#status')).toBeFocused()
+    if (state === 'Minha sessão')
+      await context.addCookies([{ url: site, name: authCookie + '.1', value: 'invalid' }])
+    if (state === 'Concluir cadastro') await install(context, incomplete)
+    await resume(page, state)
+    if (state === 'Entrar')
+      await expect(page.getByRole('link', { name: 'Criar conta' })).toHaveAttribute(
+        'href',
+        '/criar-conta',
+      )
+    else await expect(page.locator('#logout')).toBeEnabled()
+  }
+  await access(active, true)
 })

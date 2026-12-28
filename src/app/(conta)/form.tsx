@@ -113,7 +113,7 @@ export function AccountForm({ initial, terms }: { initial: Screen; terms?: Terms
         setScreen('unknown')
         fail(
           result.state === 'denied'
-            ? 'Não foi possível validar a sessão. A saída não foi solicitada.'
+            ? 'Não foi possível validar esta sessão. A saída não foi solicitada. Selecione Retomar para verificar novamente.'
             : unavailable,
         )
         return
@@ -333,7 +333,7 @@ export function AccountForm({ initial, terms }: { initial: Screen; terms?: Terms
               {busy ? 'Processando…' : error}
             </p>
             {screen === 'unknown' && (
-              <a href="/criar-conta" className={s.cta}>
+              <a href="/entrar" className={s.cta}>
                 Retomar <Arrow />
               </a>
             )}

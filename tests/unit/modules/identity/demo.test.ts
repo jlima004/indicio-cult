@@ -224,6 +224,13 @@ it('não aceita sucesso benigno sem transporte, como revogação', async () => {
   getClaims.mockRejectedValueOnce(Error())
   expect((await post(data)).status).toBe(503)
   expect(signOut).not.toHaveBeenCalled()
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 120000)
+  try {
+    expect(await (await post(data)).json()).toEqual({ state: 'denied' })
+    expect(signOut).not.toHaveBeenCalled()
+  } finally {
+    clock.mockRestore()
+  }
   const r = await post(data)
   expect(await r.json()).toEqual({ state: 'pending' })
   expect(signOut).toHaveBeenCalledExactlyOnceWith({ scope: 'global' })

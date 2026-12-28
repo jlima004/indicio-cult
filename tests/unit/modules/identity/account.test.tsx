@@ -43,6 +43,37 @@ it('oferece saída local ao perfil elegível e mantém a ação disponível se o
 it('não infere uma sessão ativa da presença de cookies', async () => {
   vi.mocked(mySituation).mockResolvedValueOnce(null)
   render(await Account({ signup: false }))
-  expect(screen.getByRole('link', { name: 'Retomar' })).toHaveAttribute('href', '/criar-conta')
+  expect(screen.getByRole('link', { name: 'Retomar' })).toHaveAttribute('href', '/entrar')
   expect(screen.queryByText('Sua sessão está ativa.')).toBeNull()
+})
+
+it('explica a recusa antes do envio sem inferir a causa', async () => {
+  vi.mocked(mySituation).mockResolvedValueOnce({ eligible: true, version: 'v1', body: 'Teste' })
+  const post = vi.fn().mockResolvedValue(Response.json({ state: 'denied' }, { status: 403 }))
+  vi.stubGlobal('fetch', post)
+  render(await Account({ signup: false }))
+  fireEvent.click(screen.getByRole('button', { name: 'Sair de todos os dispositivos' }))
+  expect(
+    await screen.findByText(
+      'Não foi possível validar esta sessão. A saída não foi solicitada. Selecione Retomar para verificar novamente.',
+    ),
+  ).toBeVisible()
+  expect(screen.getByRole('link', { name: 'Retomar' })).toHaveAttribute('href', '/entrar')
+  expect(screen.getByRole('button', { name: 'Sair desta sessão' })).toBeEnabled()
+  expect(post).toHaveBeenCalledTimes(1)
+})
+
+it('informa limpeza local sem prometer revogação no servidor', async () => {
+  vi.mocked(mySituation).mockResolvedValueOnce(null)
+  const post = vi.fn().mockResolvedValue(Response.json({ state: 'signedOut' }))
+  vi.stubGlobal('fetch', post)
+  render(await Account({ signup: false }))
+  fireEvent.click(screen.getByRole('button', { name: 'Sair desta sessão' }))
+  expect(
+    await screen.findByText(
+      'A sessão foi removida apenas deste navegador. Não foi possível confirmar a saída no servidor.',
+    ),
+  ).toBeVisible()
+  expect(screen.getByRole('link', { name: 'Criar conta' })).toHaveAttribute('href', '/criar-conta')
+  expect(post).toHaveBeenCalledTimes(1)
 })
