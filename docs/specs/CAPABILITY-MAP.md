@@ -37,9 +37,11 @@ flowchart TD
   foundation --> email
   foundation --> consent
   nuvemshop --> catalog
-  foundation --> auth["identity · RF-07"]
+  foundation --> auth["identity · RF-07 isolado"]
   email -->|templates de B| auth
-  auth --> identity["identity · conta"]
+  auth --> portfolio["C06-P · demonstração"]
+  auth --> integral["C06-F · aceite local integral"]
+  integral --> identity["identity · conta"]
   catalog --> identity
   catalog --> shipping
   identity --> admin
@@ -70,7 +72,7 @@ Sem ciclos. Contratos entre módulos ficam no spec do **provedor** (ex.: a inter
 2. nuvemshop, email, consent            (paralelizáveis)
    Após EMAIL-01-B, RF-07 pode avançar em paralelo à sequência comercial.
 3. catalog após NUV-24
-4. identity (conta após RF-07 e catalog), shipping
+4. identity (conta após C06-F e catalog), shipping
 5. admin, cart, orders                  (paralelizáveis)
 6. content
 7. exchanges, fulfillment-monitor, newsletter   (paralelizáveis)
@@ -98,9 +100,11 @@ Fase 2 e 3 do PRD (posters, drops, edições limitadas, vale-presente, avaliaç�
 
 ## Dependências externas por módulo
 
-Após o merge autorizado de [IDENTITY-01-B1](SPEC-identity.md#portfólio-e-aceite-de-rf-07), somente a construção e os testes isolados de RF-07 dispensam Google real, SMTP externo e plano pago. Exigir `foundation`, EMAIL-01-B e autorização explícita de código para C01. Usar substitutos sintéticos para Google. Antes do primeiro piloto Google, atestar a configuração sem segredos. O aceite operacional exige o fluxo real.
+O [contrato de RF-07](SPEC-identity.md#portfólio-e-aceite-de-rf-07) permite construir e testar em isolamento com `foundation`, EMAIL-01-B e as autorizações de cada incremento. Google é sintético nesse ambiente. A demonstração dispensa SMTP externo e plano pago.
 
-Os pilotos Google e SMTP EMAIL-01-D2 exigem RF-07 validado em isolamento, autorizações independentes e os [controles do plano](../../tasks/identity/plan.md). A ativação de confirmação e recuperação depende do resultado de D2.
+**C06-A · D208–D215.** O [aceite de portfólio](SPEC-identity.md#marcos-de-consolidação) C06-P registra apenas a demonstração local. C06-F exige o contrato local integral. O marco consumidor de identity exige C06-F, catalog após NUV-24 e autorização própria. C06-P não libera consumidores, pilotos, abertura pública ou NUV-25.
+
+Os pilotos Google e SMTP EMAIL-01-D2 exigem C06-F, H-I06, autorizações independentes e os [controles do plano](../../tasks/identity/plan.md). Atestar a configuração sem segredos antes do primeiro piloto Google. O aceite operacional exige o fluxo real. A ativação de confirmação e recuperação depende do resultado de D2.
 
 | Módulo                                   | Requisito antes de implementar, salvo o marco indicado                                             |
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------- |

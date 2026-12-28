@@ -1,6 +1,6 @@
 # SPEC-identity — Autenticação e conta da vitrine
 
-**IDENTITY-01-A · Contrato documental de 20/12/2026.** D40–D46 ratificadas pelo PO. A [PR #77](https://github.com/jlima004/indicio-cult/pull/77) integrou a etapa A. Implementação, configuração de provedores, testes reais, migrações, reabertura pública e deploy exigem decisões próprias.
+**IDENTITY-01-A · Contrato documental de 20/12/2026.** D40–D46 ratificadas pelo PO. A [PR #77](https://github.com/jlima004/indicio-cult/pull/77) integrou a etapa A. Implementação, configuração de provedores, testes reais, migrações, reabertura pública e deploy exigem decisões próprias. A seção 3 retrata a base histórica. Consulte os [marcos de consolidação](#marcos-de-consolidação) e o [histórico de integração](../../tasks/identity/todo.md#entregas-integradas) para a situação após a PR #87.
 
 [ADR-006](../decisions/ADR-006-identity-autenticacao-e-conta.md) · [Mapa de capacidades](CAPABILITY-MAP.md) · [Plano](../../tasks/identity/plan.md) · [Tarefas e testes T01–T14](../../tasks/identity/todo.md)
 
@@ -151,7 +151,7 @@ O [plano de entrega](../../tasks/identity/plan.md) separa revisão documental, i
 
 **IDENTITY-01-B1 · 20/12/2026.** O PO ratificou D47–D52 para a demonstração de portfólio do desenvolvedor. A B01 concluiu a análise de viabilidade sem executar T01–T14. Na leitura daquela data, o Supabase estava no Free, Google aparecia desativado, novos cadastros estavam suspensos e a confirmação estava ativa. Esse registro histórico não comprova ausência de credenciais salvas nem o estado atual.
 
-Após o merge autorizado de B1, a exceção de precedência do [mapa](CAPABILITY-MAP.md#dependências-externas-por-módulo) vale apenas para construir e testar RF-07 em isolamento. Com foundation e EMAIL-01-B, C01 ainda exige autorização explícita de código. Pode então começar sem Google real, SMTP externo ou plano pago. Permanecem D33–D46 nos demais pontos e todos os requisitos comerciais do PRD.
+A [#78](https://github.com/jlima004/indicio-cult/pull/78) integrou B1. A exceção de precedência do [mapa](CAPABILITY-MAP.md#dependências-externas-por-módulo) vale apenas para construir e testar RF-07 em isolamento. A construção começou com foundation, EMAIL-01-B e autorização explícita de C01. Permanecem D33–D46 nos demais pontos e todos os requisitos comerciais do PRD.
 
 - **D47 · Orçamento.** Limitar o custo recorrente adicional a **US$ 0**. Priorizar recursos existentes e gratuitos. Aceitar preparação manual, indisponibilidade ocasional e demonstração gravada. Domínio, equipe e infraestrutura existentes podem ter custos. Qualquer despesa nova exige decisão própria.
 - **D48 · Google.** Usar substitutos sintéticos sem credenciais reais apenas em isolamento. Nunca publicar login simulado. Antes do primeiro piloto Google, atestar a configuração OAuth no Supabase sem expor segredos. Exigir o fluxo real para aceite operacional. Aplicar D42 mesmo após vínculo automático. Sem prova suficiente de posse, bloquear também o acesso direto aos dados preexistentes. Se isso falhar, manter a ativação bloqueada.
@@ -161,6 +161,19 @@ Após o merge autorizado de B1, a exceção de precedência do [mapa](CAPABILITY
 - **D52 · Aceites.** A demonstração não encerra RF-07 operacional, RF-08 ou NUV-25. Manter cadastros suspensos, confirmação ativa e Magic Link e login por OTP fora da oferta inicial. Antes dos pilotos, cumprir H-I06, incluindo EMAIL-H01/H02/H05/H06 no alcance aplicável, e obter autorizações independentes para SMTP D2 e Google. REST D3 permanece bloqueado e fora de identity.
 
 O [plano](../../tasks/identity/plan.md#decisões-que-ainda-precisam-de-evidência) define como retomar cada pendência. Registrar separadamente os resultados simulados, locais e hospedados. Uma lacuna em uma camada continua aberta mesmo após sucesso em outra.
+
+### Marcos de consolidação
+
+O PO ratificou D208–D215 em 28/12/2026 para o MVP de portfólio. A referência da análise é a [integração de C05-B1](https://github.com/jlima004/indicio-cult/commit/89e0c4078eab567cdfcf303640b4e45eba0dba97). C06-A documenta as condições futuras. Nenhum dos dois aceites foi concedido.
+
+- **D208 · Recuperação.** Adiar C05-B2 até existir solução viável para C05-B3. Antes de oferecer pedidos de recuperação, cumprir D190 com orçamento independente de cadastro e login. Preservar a hora útil, finalidade inequívoca, tratamento de pendentes, proteção contra pré-abertura, revogação e novo login. O diagnóstico local de C05-A2 não demonstrou o conjunto. Nenhuma mudança de versão, prazo, privilégio ou template foi aprovada.
+- **D209 · Dois aceites.** C06-P consolida a demonstração local disponível. C06-F exige a revisão integral do contrato local de C01 a C05, inclusive as partes adiadas. A aprovação de C06-P não substitui provas pendentes. A verificação de provedores reais permanece na etapa D.
+- **D210 · Evidências.** Aplicar a [matriz de portfólio](../../tasks/identity/todo.md#escopo-de-c06-p) por cenário. Distinguir prova local, simulação, limitação, adiamento e requisito externo. Manter a matriz integral e as negativas obrigatórias para C06-F e etapas posteriores.
+- **D211 · Proteções.** Preservar D49–D52, RLS, autorização por recurso, separação de finalidades, isolamento entre titulares, verificação da sessão ativa e recusa de JWT residual. Manter a demonstração fechada por padrão. H-I01 a H-I06 conservam suas exigências de evidência por ambiente. Não reabrir cadastros nem presumir o estado hospedado atual.
+- **D212 · Newsletter.** Adiar o controle opcional até existir o módulo responsável. Não presumir inscrição. Quando disponível, iniciar desmarcado e separar o consentimento de marketing do aceite dos termos.
+- **D213 · Entrega de portfólio.** Prever prova sintética de T12, refinamentos P3 e roteiro de demonstração reproduzível com dados sintéticos. Identificar as limitações antes da apresentação.
+- **D214 · Dependências.** Preservar ADR-006. Para os pilotos e para a conta como consumidor, o requisito de núcleo integral corresponde a C06-F. Manter os demais predecessores do mapa, inclusive NUV-24 antes de catalog. Não antecipar orders, cart, admin, RF-08 ou NUV-25.
+- **D215 · Execução.** A autorização de C06-A termina na PR documental em Draft e no acompanhamento da CI. C06-P exige integração autorizada de C06-A e nova autorização de implementação. Manter US$ 0 de custo recorrente adicional. Cada efeito externo continua sujeito à decisão aplicável.
 
 ## 9. Referências técnicas oficiais
 
