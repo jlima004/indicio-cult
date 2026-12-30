@@ -153,6 +153,38 @@ describe('matcher do Proxy', () => {
 })
 
 describe('fluxo request/response do Proxy', () => {
+  it.each([
+    '/pecas',
+    '/pecas/',
+    '/pecas/teste',
+    '/busca?q=x',
+    '/pecas.rsc',
+    '/busca.rsc',
+    '/pecas/teste.rsc',
+    '/pecas.segments/_tree.segment.rsc',
+  ])('fecha %s antes da sessão', async (path) => {
+    const response = await proxy(request(path, 'sb-local-auth-token=synthetic'))
+    expect(createServerClient).not.toHaveBeenCalled()
+    expect(mocks.getClaims).not.toHaveBeenCalled()
+    expect(response.status).toBe(404)
+    expect(response.headers.has('set-cookie')).toBe(false)
+  })
+
+  it.each(['/pecas-extra', '/buscador', '/busca/outra', '/pecas/a/b', '/'])(
+    'preserva sessão em %s',
+    async (path) => {
+      await proxy(request(path))
+      expect(mocks.getClaims).toHaveBeenCalledOnce()
+    },
+  )
+
+  it('mantém manutenção antes do catálogo', async () => {
+    mocks.env.MAINTENANCE_MODE = true
+    const response = await proxy(request('/pecas'))
+    expect(response.status).toBe(503)
+    expect(response.headers.get('retry-after')).toBe('300')
+    expect(createServerClient).not.toHaveBeenCalled()
+  })
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.env.MAINTENANCE_MODE = false
