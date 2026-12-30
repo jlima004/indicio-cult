@@ -11,7 +11,7 @@
 
 ## Provas futuras de portfólio
 
-O PO aprovou visualmente P01 e encerrou B (D251). P02 permanece parcial pelas pendências de conteúdo e mídia. As demais linhas continuam abertas, inclusive P03–P05 até as provas de execução e isolamento. Ver [núcleo C1](C1.md). Registrar em G o ambiente, o SHA, o método, a evidência e o resultado de cada linha, distinguindo execução, simulação e inspeção. Uma prova ausente deve permanecer explícita.
+O PO aprovou visualmente P01 e encerrou B (D251). P02 permanece parcial pelas pendências de conteúdo e mídia. P04 continua parcial até os avisos nas páginas. P03 e P05 aguardam consolidação em G. Ver [núcleo C1](C1.md) e [execução C2](C2.md). Registrar em G o ambiente, o SHA, o método, a evidência e o resultado de cada linha, distinguindo execução, simulação e inspeção. Uma prova ausente deve permanecer explícita.
 
 | ID  | Etapa | Cenário                         | Aceite e contraprova                                                                                                                                           |
 | --- | ----- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
+import { catalogAllowed } from '@/modules/catalog/server/access'
 import { callbackAllowed, localDemo } from '@/modules/identity/server/demo'
 import { env, publicEnv } from '@/lib/env'
 import { loadMaintenanceHtml } from '@/lib/proxy/maintenance'
@@ -47,6 +48,16 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
   // Endpoints operacionais e webhooks não dependem de sessão da loja.
   if (isHealthPath(pathname) || isLivePath(pathname) || isNuvemshopWebhookPath(pathname)) {
+    return NextResponse.next()
+  }
+
+  // O Next também pode entregar o caminho normalizado de uma requisição RSC.
+  const route = pathname.replace(/(?:\.segments\/.*\.segment)?\.rsc$/, '')
+  if (/^\/(?:pecas(?:\/[^/]+)?|busca)\/?$/.test(route)) {
+    const headers = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' }
+    if (!catalogAllowed(request.headers)) return new NextResponse(null, { status: 404, headers })
+    if (!['GET', 'HEAD'].includes(request.method))
+      return new NextResponse(null, { status: 405, headers: { ...headers, Allow: 'GET, HEAD' } })
     return NextResponse.next()
   }
 
