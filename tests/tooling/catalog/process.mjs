@@ -73,7 +73,7 @@ export async function supervised(cwd, args, env, stdio, work) {
   })
   try {
     await Promise.race([exited, signal, ...(work ? [work(child.pid)] : [])])
-    if (stopped && process.argv[2] !== 'serve') throw Error('interrupted')
+    if (stopped && !['serve', 'serve-ui'].includes(process.argv[2])) throw Error('interrupted')
   } finally {
     if (child.pid && child.exitCode === null && !child.signalCode) {
       process.kill(-child.pid, 'SIGTERM')

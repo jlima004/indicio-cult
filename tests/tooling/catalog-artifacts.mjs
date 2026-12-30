@@ -11,6 +11,13 @@ const markers = [
   'biblioteca-noturna',
   'c2-probe-response',
   'app/pecas/route',
+  'app/pecas/page',
+  'app/pecas/midia.png',
+  'app/pecas/mais.json',
+  'IC-001.png',
+  'referenceSha256',
+  'Parte do catálogo não carregou',
+  'Perfil Solar',
   'app/pecas/[slug]/route',
   'app/busca/route',
   'tests/fixtures/catalog',
@@ -20,7 +27,19 @@ assert.ok(readFileSync('tests/fixtures/catalog/portfolio.json').includes(markers
 assert.ok(readFileSync('tests/fixtures/catalog/scenarios.ts').includes(markers[1]))
 
 function inspect(path) {
-  const content = readFileSync(path)
+  let content = readFileSync(path)
+  // O typecheck inclui as duas entradas de teste, mesmo sem rotas no app.
+  if (path === '.next/cache/.tsbuildinfo') {
+    const info = JSON.parse(content)
+    info.fileNames = info.fileNames.filter(
+      (name) =>
+        ![
+          '../../tests/fixtures/catalog/portfolio.json',
+          '../../tests/fixtures/catalog/scenarios.ts',
+        ].includes(name),
+    )
+    content = Buffer.from(JSON.stringify(info))
+  }
   for (const marker of markers)
     assert.ok(!path.replaceAll('\\', '/').includes(marker) && !content.includes(marker), path)
   return content
@@ -42,7 +61,14 @@ try {
 
 let traces = 0
 let prerendered = 0
-for (const root of ['.next/static', '.next/standalone', '.next/server', 'public', '.next']) {
+for (const root of [
+  '.next/static',
+  '.next/standalone',
+  '.next/server',
+  'public',
+  '.next/cache',
+  '.next',
+]) {
   const entries = readdirSync(root, { recursive: root !== '.next', withFileTypes: true })
   let files = 0
   for (const entry of entries) {
@@ -57,7 +83,7 @@ for (const root of ['.next/static', '.next/standalone', '.next/server', 'public'
         assert.ok(!content.includes(secret), path)
     }
   }
-  assert.ok(files > 0, root)
+  if (root !== '.next/cache') assert.ok(files > 0, root)
   console.log(root, files)
 }
 assert.ok(traces > 0 && prerendered > 0)
