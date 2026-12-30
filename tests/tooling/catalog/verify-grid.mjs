@@ -132,6 +132,9 @@ export async function browserGrid(source, index, output) {
       await size(width)
       await visit()
       await expect(names).toHaveText(expected.slice(0, 8))
+      // O texto pode chegar no conteúdo oculto de Suspense antes do layout.
+      await expect(articles.first()).toBeVisible()
+      await page.evaluate(() => document.fonts.ready.then(() => undefined))
       const dims = await articles.evaluateAll((cards) => {
         const { x, y, width, height } = cards[0].firstElementChild.getBoundingClientRect()
         return {
@@ -151,6 +154,24 @@ export async function browserGrid(source, index, output) {
           [dims.x, dims.width, dims.height],
           width === 390 ? [24, 163, 196] : [64, 316, 356],
         )
+      // R1-T08: medir as posições reais, inclusive na troca de três para quatro colunas.
+      const prices = await articles.evaluateAll((cards) =>
+        cards.map((card) => {
+          const info = card.lastElementChild
+          const price = info.lastElementChild.getBoundingClientRect()
+          const description = info.firstElementChild.getBoundingClientRect()
+          return {
+            below: price.top >= description.bottom,
+            beside: price.left >= description.right && price.top < description.bottom,
+            fits: price.right <= card.getBoundingClientRect().right + 1,
+          }
+        }),
+      )
+      const layout = width === 1440 || width === 1023 ? 'beside' : 'below'
+      assert.ok(
+        prices.every((price) => price[layout] && price.fits),
+        'preços em ' + width,
+      )
       if ([719, 1023, 1024].includes(width)) continue
       await expect(page.getByText('8 de 12 peças')).toBeVisible()
       await expect(articles.locator('img')).toHaveCount(
@@ -199,6 +220,8 @@ export async function browserGrid(source, index, output) {
       await button('Biblioteca Noturna').tap()
       await expect(names).toHaveText(expected.slice(8))
       assert.equal(page.url(), site + '/pecas?collections=C03')
+      await expect(articles.first()).toBeVisible()
+      await expect(page.getByText('4 de 4 peças')).toBeVisible()
       await shot('colecao', width)
       set({ ...data, pieces: data.pieces.slice(0, 8) })
       await visit('?collections=C03')
@@ -244,22 +267,63 @@ export async function browserGrid(source, index, output) {
     await expect(names).toHaveText(expected.slice(0, 8))
     await shot('sem-midia', 390)
     writeFileSync(index, inventory)
+    // R1-T01–T07: a primeira página é completa. Só a expansão sofre a falha.
     await size(1440)
-    await visit()
-    await ready()
-    writeFileSync(source, '')
-    await button(/Mostrar mais/).press('Space')
-    await expect(page.getByText('Algo saiu do lugar.')).toBeVisible()
-    await expect(names).toHaveText(expected.slice(0, 8))
-    set(data)
-    await button(/Tentar de novo/).press('Enter')
-    await expect(names).toHaveText(expected)
+    for (const n of [0, 2, 12, 'error']) {
+      await visit()
+      await expect(names).toHaveText(expected.slice(0, 8))
+      await ready()
+      const before = more
+      if (n === 'error') writeFileSync(source, '')
+      else set({ ...data, complete: false, pieces: data.pieces.slice(0, n) })
+      await button(/Mostrar mais/).press('Space')
+      const alert = page.locator('main').getByRole('alert')
+      await expect(alert).toContainText(
+        n === 'error' ? 'Algo saiu do lugar.' : 'Parte do catálogo não carregou.',
+      )
+      await expect(names).toHaveText(expected.slice(0, 8))
+      await expect(page.locator('progress,h1 small')).toHaveCount(0)
+      assert.doesNotMatch(
+        await page.locator('main').ariaSnapshot(),
+        /Nenhuma peça|de \d+ peças|Voltar ao topo/,
+      )
+      assert.equal(page.url(), site + '/pecas')
+      assert.equal(more - before, 1)
+      const retry = button(/Tentar de novo/)
+      await expect(retry).toBeFocused()
+      if (n === 2 || n === 'error') await shot('expansao-' + n, 1440)
+      set(data)
+      // A nova tentativa deve funcionar a partir do foco corrente, sem refocar pelo locator.
+      await page.keyboard.press('Enter')
+      await expect(names).toHaveText(expected)
+      await expect(articles.nth(8)).toBeFocused()
+      await expect(alert).toHaveCount(0)
+      await expect(page.getByText('12 de 12 peças')).toBeVisible()
+      assert.equal(more - before, 2)
+      assert.equal(page.url(), site + '/pecas?page=2')
+      await ready()
+    }
+    const first = site + '/pecas'
+    const second = first + '?page=2'
     await page.reload()
     await expect(names).toHaveText(expected)
-    await page.goBack()
+    assert.equal(page.url(), second)
+    await ready()
+    // O popstate muda a URL antes de o reload de Catalog entregar o documento.
+    async function traverse(direction, url) {
+      const [response] = await Promise.all([
+        page.waitForResponse((r) => r.request().isNavigationRequest() && r.url() === url),
+        page[direction](),
+      ])
+      assert.equal(response.status(), 200)
+      assert.equal(page.url(), url)
+    }
+    await traverse('goBack', first)
     await expect(names).toHaveText(expected.slice(0, 8))
-    await page.goForward()
+    await ready()
+    await traverse('goForward', second)
     await expect(names).toHaveText(expected)
+    await ready()
     for (const c of data.collections) {
       await button(c.name).click()
       const group = data.pieces.filter((p) => p.collectionId === c.id).map((p) => p.name)

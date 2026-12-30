@@ -143,7 +143,9 @@ function All() {
 export function Catalog({ initial }: { initial: Grid }) {
   const [grid, setGrid] = useState(initial)
   const [added, setAdded] = useState(0)
-  const [expansion, setExpansion] = useState<'idle' | 'pending' | 'failed' | 'done'>('idle')
+  const [expansion, setExpansion] = useState<'idle' | 'pending' | 'failed' | 'partial' | 'done'>(
+    'idle',
+  )
   const lock = useRef(false)
   const cards = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -165,13 +167,16 @@ export function Catalog({ initial }: { initial: Grid }) {
       const response = await fetch('/pecas/mais.json', { cache: 'no-store' })
       if (!response.ok) throw Error()
       const next: Grid = await response.json()
-      if (next.status !== 'success' && next.status !== 'incomplete') throw Error()
-      if (next.status === 'success') {
-        setAdded(next.items.length - initial.items.length)
-        window.history.pushState(null, '', '/pecas?page=2')
+      if (next.status === 'incomplete') {
+        // O subconjunto não substitui os cartões já confirmados.
+        setExpansion('partial')
+        return
       }
+      if (next.status !== 'success') throw Error()
+      window.history.pushState(null, '', '/pecas?page=2')
+      setAdded(next.items.length - initial.items.length)
       setGrid(next)
-      setExpansion(next.status === 'success' ? 'done' : 'idle')
+      setExpansion('done')
     } catch {
       setExpansion('failed')
     } finally {
@@ -180,6 +185,9 @@ export function Catalog({ initial }: { initial: Grid }) {
   }
   const { status, total, items } = grid
   const remaining = total === null ? 0 : total - items.length
+  const pending = expansion === 'pending'
+  const retryMore = expansion === 'partial' || expansion === 'failed'
+  const showCount = !pending && !retryMore
   const retry = (
     <button className={s.action} onClick={() => window.location.reload()}>
       Tentar de novo <span aria-hidden="true">⟶</span>
@@ -187,7 +195,7 @@ export function Catalog({ initial }: { initial: Grid }) {
   )
   return (
     <>
-      <Title total={expansion === 'pending' ? null : total} />
+      <Title total={showCount ? total : null} />
       {grid.collections.length > 0 && <Collections grid={grid} />}
       {status === 'incomplete' && (
         <div role="alert" className={s.partial}>
@@ -225,44 +233,47 @@ export function Catalog({ initial }: { initial: Grid }) {
         </div>
       )}
       <p className="sr-only" role="status">
+        {pending && 'Atualizando peças…'}
         {expansion === 'done' && `Mais ${added} peças carregadas.`}
       </p>
       {status === 'success' && (
         <div className={remaining ? s.more : s.end}>
-          {expansion === 'pending' ? (
-            <Skeleton />
-          ) : (
-            <>
+          <div className={remaining ? s.feedback : undefined}>
+            {showCount && (
               <p>
                 {items.length} de {total} peças
               </p>
-              {remaining > 0 ? (
-                <>
-                  <progress
-                    aria-label="Peças exibidas"
-                    max={total ?? undefined}
-                    value={items.length}
-                  />
-                  {expansion === 'failed' && <p role="alert">Algo saiu do lugar.</p>}
-                  <button className={s.action} onClick={more}>
-                    {expansion === 'failed'
-                      ? 'Tentar de novo'
-                      : 'Mostrar mais ' + remaining + ' peças'}{' '}
-                    <span aria-hidden="true">⟶</span>
-                  </button>
-                </>
-              ) : (
-                <button
-                  className={s.action}
-                  onClick={() => {
-                    document.querySelector('h1')?.focus({ preventScroll: true })
-                    window.scrollTo(0, 0)
-                  }}
-                >
-                  Voltar ao topo <span aria-hidden="true">↑</span>
-                </button>
-              )}
-            </>
+            )}
+            {showCount && remaining > 0 && (
+              <progress aria-label="Peças exibidas" max={total ?? undefined} value={items.length} />
+            )}
+            {retryMore && (
+              <p role="alert">
+                {expansion === 'partial'
+                  ? 'Parte do catálogo não carregou. Pode haver outras peças nesta seleção.'
+                  : 'Algo saiu do lugar.'}
+              </p>
+            )}
+          </div>
+          {remaining > 0 ? (
+            <button className={s.action} onClick={more} aria-disabled={pending}>
+              {pending
+                ? 'Atualizando peças…'
+                : retryMore
+                  ? 'Tentar de novo'
+                  : 'Mostrar mais ' + remaining + ' peças'}{' '}
+              <span aria-hidden="true">⟶</span>
+            </button>
+          ) : (
+            <button
+              className={s.action}
+              onClick={() => {
+                document.querySelector('h1')?.focus({ preventScroll: true })
+                window.scrollTo(0, 0)
+              }}
+            >
+              Voltar ao topo <span aria-hidden="true">↑</span>
+            </button>
           )}
         </div>
       )}
