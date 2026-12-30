@@ -1,0 +1,627 @@
+{
+  "version": 1,
+  "complete": true,
+  "currency": "BRL",
+  "guide": {
+    "P": {
+      "widthCm": 49,
+      "lengthCm": 68
+    },
+    "M": {
+      "widthCm": 52,
+      "lengthCm": 71
+    },
+    "G": {
+      "widthCm": 55,
+      "lengthCm": 74
+    },
+    "GG": {
+      "widthCm": 58,
+      "lengthCm": 77
+    }
+  },
+  "collections": [
+    {
+      "id": "C01",
+      "slug": "narrativas-psicologicas",
+      "name": "Narrativas Psicológicas",
+      "order": 1,
+      "hidden": false,
+      "parentId": null
+    },
+    {
+      "id": "C02",
+      "slug": "curadoria-auteur",
+      "name": "Curadoria Auteur",
+      "order": 2,
+      "hidden": false,
+      "parentId": null
+    },
+    {
+      "id": "C03",
+      "slug": "biblioteca-noturna",
+      "name": "Biblioteca Noturna",
+      "order": 3,
+      "hidden": false,
+      "parentId": null
+    }
+  ],
+  "pieces": [
+    {
+      "id": "IC-001",
+      "slug": "perfil-solar",
+      "name": "Perfil Solar",
+      "order": 1,
+      "published": "2026-01-01",
+      "collectionId": "C01",
+      "themes": ["Memória"],
+      "visibility": "visible",
+      "copy": "pending",
+      "colors": [
+        {
+          "color": "Natural",
+          "primary": {
+            "ref": "c1-portfolio-7cb3-IC-001",
+            "purpose": "primary",
+            "alt": "Perfil Solar — camiseta natural",
+            "origin": "design",
+            "preview": "available",
+            "original": "pending",
+            "rights": "pending"
+          },
+          "alternative": null,
+          "variants": [
+            {
+              "size": "P",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "M",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "G",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "GG",
+              "enabled": true,
+              "regular": 17900
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "IC-002",
+      "slug": "silencio-ativo",
+      "name": "Silêncio Ativo",
+      "order": 2,
+      "published": "2026-01-02",
+      "collectionId": "C01",
+      "themes": ["Identidade"],
+      "visibility": "visible",
+      "copy": "pending",
+      "colors": [
+        {
+          "color": "Preta",
+          "primary": {
+            "ref": "c1-portfolio-7cb3-IC-002",
+            "purpose": "primary",
+            "alt": "Silêncio Ativo — camiseta preta",
+            "origin": "design",
+            "preview": "available",
+            "original": "pending",
+            "rights": "pending"
+          },
+          "alternative": null,
+          "variants": [
+            {
+              "size": "P",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "M",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "G",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "GG",
+              "enabled": true,
+              "regular": 17900
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "IC-003",
+      "slug": "dupla-exposicao",
+      "name": "Dupla Exposição",
+      "order": 3,
+      "published": "2026-01-03",
+      "collectionId": "C01",
+      "themes": ["Identidade", "Memória"],
+      "visibility": "visible",
+      "copy": "pending",
+      "colors": [
+        {
+          "color": "Natural",
+          "primary": {
+            "ref": "c1-portfolio-7cb3-IC-003",
+            "purpose": "primary",
+            "alt": "Dupla Exposição — camiseta natural",
+            "origin": "B2",
+            "preview": "available",
+            "original": "pending",
+            "rights": "pending"
+          },
+          "alternative": null,
+          "variants": [
+            {
+              "size": "P",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "M",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "G",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "GG",
+              "enabled": true,
+              "regular": 17900
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "IC-004",
+      "slug": "anatomia-do-vazio",
+      "name": "Anatomia do Vazio",
+      "order": 4,
+      "published": "2026-01-04",
+      "collectionId": "C01",
+      "themes": ["Identidade", "Arquitetura"],
+      "visibility": "visible",
+      "copy": "pending",
+      "colors": [
+        {
+          "color": "Preta",
+          "primary": {
+            "ref": "c1-portfolio-7cb3-IC-004",
+            "purpose": "primary",
+            "alt": "Anatomia do Vazio — camiseta preta",
+            "origin": "B3",
+            "preview": "available",
+            "original": "pending",
+            "rights": "pending"
+          },
+          "alternative": null,
+          "variants": [
+            {
+              "size": "P",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "M",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "G",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "GG",
+              "enabled": false,
+              "regular": 17900
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "IC-005",
+      "slug": "a-outra-margem",
+      "name": "A Outra Margem",
+      "order": 5,
+      "published": "2026-01-05",
+      "collectionId": "C02",
+      "themes": ["Arquitetura"],
+      "visibility": "visible",
+      "copy": "pending",
+      "colors": [
+        {
+          "color": "Natural",
+          "primary": {
+            "ref": "c1-portfolio-7cb3-IC-005",
+            "purpose": "primary",
+            "alt": "A Outra Margem — camiseta natural",
+            "origin": "design",
+            "preview": "available",
+            "original": "pending",
+            "rights": "pending"
+          },
+          "alternative": null,
+          "variants": [
+            {
+              "size": "P",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "M",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "G",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "GG",
+              "enabled": true,
+              "regular": 17900
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "IC-006",
+      "slug": "lua-consciente",
+      "name": "Lua Consciente",
+      "order": 6,
+      "published": "2026-01-06",
+      "collectionId": "C02",
+      "themes": ["Noite"],
+      "visibility": "visible",
+      "copy": "pending",
+      "colors": [
+        {
+          "color": "Preta",
+          "primary": {
+            "ref": "c1-portfolio-7cb3-IC-006",
+            "purpose": "primary",
+            "alt": "Lua Consciente — camiseta preta",
+            "origin": "design",
+            "preview": "available",
+            "original": "pending",
+            "rights": "pending"
+          },
+          "alternative": null,
+          "variants": [
+            {
+              "size": "P",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "M",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "G",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "GG",
+              "enabled": true,
+              "regular": 17900
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "IC-007",
+      "slug": "plano-de-fuga",
+      "name": "Plano de Fuga",
+      "order": 7,
+      "published": "2026-01-07",
+      "collectionId": "C02",
+      "themes": ["Arquitetura"],
+      "visibility": "visible",
+      "copy": "pending",
+      "colors": [
+        {
+          "color": "Natural",
+          "primary": {
+            "ref": "c1-portfolio-7cb3-IC-007",
+            "purpose": "primary",
+            "alt": "Plano de Fuga — camiseta natural",
+            "origin": "B2",
+            "preview": "available",
+            "original": "pending",
+            "rights": "pending"
+          },
+          "alternative": null,
+          "variants": [
+            {
+              "size": "P",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "M",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "G",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "GG",
+              "enabled": true,
+              "regular": 17900
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "IC-008",
+      "slug": "depois-do-corte",
+      "name": "Depois do Corte",
+      "order": 8,
+      "published": "2026-01-08",
+      "collectionId": "C02",
+      "themes": ["Tempo"],
+      "visibility": "visible",
+      "copy": "pending",
+      "colors": [
+        {
+          "color": "Preta",
+          "primary": {
+            "ref": "c1-portfolio-7cb3-IC-008",
+            "purpose": "primary",
+            "alt": "Depois do Corte — camiseta preta",
+            "origin": "B3",
+            "preview": "available",
+            "original": "pending",
+            "rights": "pending"
+          },
+          "alternative": null,
+          "variants": [
+            {
+              "size": "P",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "M",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "G",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "GG",
+              "enabled": true,
+              "regular": 17900
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "IC-009",
+      "slug": "herbario",
+      "name": "Herbário",
+      "order": 9,
+      "published": "2026-01-09",
+      "collectionId": "C03",
+      "themes": ["Memória"],
+      "visibility": "visible",
+      "copy": "pending",
+      "colors": [
+        {
+          "color": "Natural",
+          "primary": {
+            "ref": "c1-portfolio-7cb3-IC-009",
+            "purpose": "primary",
+            "alt": "Herbário — camiseta natural",
+            "origin": "design",
+            "preview": "available",
+            "original": "pending",
+            "rights": "pending"
+          },
+          "alternative": null,
+          "variants": [
+            {
+              "size": "P",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "M",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "G",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "GG",
+              "enabled": true,
+              "regular": 17900
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "IC-010",
+      "slug": "quadros",
+      "name": "Quadros",
+      "order": 10,
+      "published": "2026-01-10",
+      "collectionId": "C03",
+      "themes": ["Noite", "Arquitetura"],
+      "visibility": "visible",
+      "copy": "pending",
+      "colors": [
+        {
+          "color": "Preta",
+          "primary": {
+            "ref": "c1-portfolio-7cb3-IC-010",
+            "purpose": "primary",
+            "alt": "Quadros — camiseta preta",
+            "origin": "design",
+            "preview": "available",
+            "original": "pending",
+            "rights": "pending"
+          },
+          "alternative": null,
+          "variants": [
+            {
+              "size": "P",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "M",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "G",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "GG",
+              "enabled": true,
+              "regular": 17900
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "IC-011",
+      "slug": "ex-libris",
+      "name": "Ex-Líbris",
+      "order": 11,
+      "published": "2026-01-11",
+      "collectionId": "C03",
+      "themes": ["Noite", "Memória"],
+      "visibility": "visible",
+      "copy": "pending",
+      "colors": [
+        {
+          "color": "Natural",
+          "primary": {
+            "ref": "c1-portfolio-7cb3-IC-011",
+            "purpose": "primary",
+            "alt": "Ex-Líbris — camiseta natural",
+            "origin": "B2",
+            "preview": "available",
+            "original": "pending",
+            "rights": "pending"
+          },
+          "alternative": null,
+          "variants": [
+            {
+              "size": "P",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "M",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "G",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "GG",
+              "enabled": true,
+              "regular": 17900
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "IC-012",
+      "slug": "o-ultimo-leitor",
+      "name": "O Último Leitor",
+      "order": 12,
+      "published": "2026-01-12",
+      "collectionId": "C03",
+      "themes": ["Noite", "Tempo"],
+      "visibility": "visible",
+      "copy": "pending",
+      "colors": [
+        {
+          "color": "Preta",
+          "primary": {
+            "ref": "c1-portfolio-7cb3-IC-012",
+            "purpose": "primary",
+            "alt": "O Último Leitor — camiseta preta",
+            "origin": "B3",
+            "preview": "available",
+            "original": "pending",
+            "rights": "pending"
+          },
+          "alternative": null,
+          "variants": [
+            {
+              "size": "P",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "M",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "G",
+              "enabled": true,
+              "regular": 17900
+            },
+            {
+              "size": "GG",
+              "enabled": true,
+              "regular": 17900
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
