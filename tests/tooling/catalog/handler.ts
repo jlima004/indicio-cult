@@ -1,19 +1,7 @@
 // Copiado pelo supervisor apenas para a aplicação temporária.
-import { fstatSync, readSync } from 'node:fs'
 import { connection } from 'next/server'
 import { readLocal } from '@/modules/catalog/server/read'
-
-function load() {
-  const file = fstatSync(3)
-  if (!file.isFile() || !file.size || file.size > 1024 * 1024) throw Error()
-  const bytes = Buffer.alloc(file.size)
-  if (readSync(3, bytes, 0, file.size, 0) !== file.size) throw Error()
-  try {
-    return JSON.parse(bytes.toString())
-  } catch {
-    return null
-  }
-}
+import { load } from '@/modules/catalog/server/files'
 
 const headers = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' }
 function reply(data: { status: string }, code = 200) {

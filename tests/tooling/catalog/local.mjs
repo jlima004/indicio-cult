@@ -18,11 +18,16 @@ import {
 import { createServer } from 'node:net'
 import { join, resolve } from 'node:path'
 import { base, host, port, serve, site, signal, supervised, vacant } from './process.mjs'
+import { mount, staticFiles, pageCheck } from './visual.mjs'
+import { attach } from './media.mjs'
 import { check, closed } from './http.mjs'
 
 assert.equal(process.env.CATALOG_LOCAL, '1', 'CATALOG_LOCAL=1 required')
-assert.ok(['verify', 'serve'].includes(process.argv[2]))
-const verify = process.argv[2] === 'verify'
+assert.ok(['verify', 'serve', 'verify-ui', 'serve-ui'].includes(process.argv[2]))
+const verify = process.argv[2].startsWith('verify')
+const ui = process.argv[2].endsWith('-ui')
+const kit = ui ? process.argv[3] : undefined
+const checkActive = () => (ui ? pageCheck() : check('/pecas'))
 await vacant(host)
 if (verify) {
   await assert.rejects(vacant('0.0.0.0'), assert.AssertionError)
@@ -64,11 +69,13 @@ function prepare() {
       filter: (path) => !/(^|\/)\.(env[^/]*|cache|vite|next)(\/|$)/.test(path),
     })
   }
-  for (const route of ['pecas', 'pecas/[slug]', 'busca']) {
-    const dir = join(app, 'src/app', route)
-    mkdirSync(dir, { recursive: true })
-    cpSync('tests/tooling/catalog/handler.ts', join(dir, 'route.ts'))
-  }
+  if (ui) mount(app)
+  else
+    for (const route of ['pecas', 'pecas/[slug]', 'busca']) {
+      const dir = join(app, 'src/app', route)
+      mkdirSync(dir, { recursive: true })
+      cpSync('tests/tooling/catalog/handler.ts', join(dir, 'route.ts'))
+    }
   write(
     join(app, 'src/modules/catalog/server/access.ts'),
     `
@@ -101,11 +108,18 @@ async function launch(env, work) {
       [audit, 'a'],
     ])
       fds.push(openSync(file, mode, 0o600))
-    const [output, data, confirmation, events] = fds
+    const index = join(root, 'index')
+    let count = 0
+    if (ui) {
+      write(index, '[]')
+      fds.push(openSync(index, 'r'))
+      count = attach(kit, index, fds)
+    }
+    const [output, ...inputs] = fds
     await serve(
       join(app, '.next/standalone'),
       env,
-      ['ignore', output, output, data, confirmation, events],
+      ['ignore', output, output, ...inputs],
       async (pid) => {
         assert.equal(read(audit), 'control\n')
         const home = await fetch(site + '/')
@@ -114,7 +128,7 @@ async function launch(env, work) {
         assert.equal(read(audit), 'control\nclient\nclaims\n')
         await check('/pecas', 404)
         write(proof, [run, process.pid, pid].join('/'))
-        await work()
+        await work({ count, index, revoke: () => write(proof, '') })
       },
     )
   } finally {
@@ -152,6 +166,7 @@ try {
         assert.ok(!bytes.includes(marker))
     }
   }
+  if (ui) staticFiles(app)
   const fixture = resolve('tests/fixtures/catalog/portfolio.json')
   assert.equal(realpathSync(fixture), fixture)
   const fd = openSync(fixture, constants.O_RDONLY | constants.O_NOFOLLOW)
@@ -161,8 +176,13 @@ try {
     closeSync(fd)
   }
   if (verify) {
-    const { exercise } = await import('./verify.mjs')
-    await launch(enabled, () => exercise(source))
+    if (ui) {
+      const { verifyGrid } = await import('./verify-grid.mjs')
+      await launch(enabled, (state) => verifyGrid(source, state, kit))
+    } else {
+      const { exercise } = await import('./verify.mjs')
+      await launch(enabled, () => exercise(source))
+    }
     await launch({}, closed)
     await launch({ CATALOG_LOCAL: '1' }, closed)
     for (const conflicting of [
@@ -177,14 +197,14 @@ try {
     }
     await assert.rejects(
       launch(enabled, async () => {
-        await check('/pecas')
+        await checkActive()
         throw Error('controlled')
       }),
       /^Error: controlled$/,
     )
   } else {
     await launch(enabled, async () => {
-      await check('/pecas')
+      await checkActive()
       console.log(site + '/pecas — Ctrl+C')
       await signal
     })

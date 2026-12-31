@@ -37,6 +37,9 @@ export function check(path, status = 200, headers = {}, method = 'GET') {
 export async function closed() {
   for (const path of [
     ...paths,
+    '/pecas/midia.png?peca=perfil-solar',
+    '/pecas/mais.json',
+    '/busca?suggest=bi',
     '/pecas.rsc',
     '/busca.rsc',
     '/pecas/teste.rsc',
